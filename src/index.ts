@@ -1,17 +1,25 @@
-// Parser (framework-agnostic)
-export { ContentProcessor } from './parser/ContentProcessor';
-export type { ContentToken, ProcessingState, ContentProcessorOptions } from './parser/types';
+import 'prismjs/themes/prism-okaidia.css';
+import './react/styles.css';
 
-// React rendering layer
-export { MathBlock as MathRenderer } from './react/components/MathBlock';
-export type { MathBlockProps as MathRendererProps } from './react/components/MathBlock';
-export {
-  renderSimpleToken,
-  renderCellContent,
-  buildTableElement,
-} from './react/components/tokenRenderers';
+// React renderer (recommended)
+export { StreamingMarkdown, Markdown } from './react/StreamingMarkdown';
+export type { StreamingMarkdownProps } from './react/StreamingMarkdown';
+export { CodeBlock } from './react/CodeBlock';
+export type { CodeBlockProps } from './react/CodeBlock';
+export { MathBlock } from './legacy/react/components/MathBlock';
+export type { MathBlockProps } from './legacy/react/components/MathBlock';
+export { useStreamingMarkdown, useStaticMarkdown } from './react/hooks';
 export type {
-  TableRowData,
-  RenderedElement,
-  SimpleRenderResult,
-} from './react/components/tokenRenderers';
+  UseStreamingMarkdownOptions,
+  UseStreamingMarkdownReturn,
+  UseStaticMarkdownOptions,
+  UseStaticMarkdownReturn,
+} from './react/hooks';
+
+// Framework-agnostic helpers
+export { splitBlocks, isOpenFence } from './core/blocks';
+export { normalizeMarkdown, escapeCurrency } from './core/normalize';
+export { repairTail } from './core/repair';
+export { splitByCode, mapProse } from './core/scan';
+export { segmentText } from './react/rehypeStreaming';
+export { highlight, resolveLanguage } from './react/prism';

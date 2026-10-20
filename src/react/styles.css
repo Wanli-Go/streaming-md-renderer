@@ -1,233 +1,201 @@
-/* ── streaming-md-renderer component styles ────────────────────────────── */
+/* ── streaming-md-renderer 0.3 ─────────────────────────────────────────────
+   Everything is scoped under .smd-root. Theme by setting any of these custom
+   properties on .smd-root or an ancestor (defaults are inline fallbacks, so
+   they never out-rank your values):
+   --smd-fg --smd-muted --smd-faint --smd-border --smd-link --smd-accent
+   --smd-inline-code-bg --smd-inline-code-fg --smd-cb-bg --smd-cb-header-bg
+   --smd-table-stripe --smd-error --smd-fade-duration --smd-heading */
 
-/* ── Animation ─────────────────────────────────────────────────────────── */
-
-.fade-in {
-  animation: smd-fadeIn 0.3s ease-in forwards;
+.smd-root {
+  color: var(--smd-fg, #e4e4e7);
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  font-size: inherit;
 }
 
-@keyframes smd-fadeIn {
-  from { opacity: 0.3; }
+.smd-root > :first-child,
+.smd-root > :first-child > :first-child { margin-top: 0; }
+.smd-root > :last-child { margin-bottom: 0; }
+
+.smd-root p { margin: 0.7em 0; }
+
+.smd-root h1, .smd-root h2, .smd-root h3,
+.smd-root h4, .smd-root h5, .smd-root h6 {
+  color: var(--smd-heading, #fafafa);
+  font-weight: 650;
+  line-height: 1.35;
+  margin: 1.4em 0 0.55em;
+}
+.smd-root h1 { font-size: 1.55em; }
+.smd-root h2 { font-size: 1.32em; }
+.smd-root h3 { font-size: 1.15em; }
+.smd-root h4, .smd-root h5, .smd-root h6 { font-size: 1em; }
+
+.smd-root strong { color: var(--smd-heading, #fafafa); font-weight: 650; }
+.smd-root em { font-style: italic; }
+.smd-root del { color: var(--smd-muted, #a1a1aa); }
+
+.smd-root a {
+  color: var(--smd-link, #8f96ff);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--smd-link, #8f96ff) 40%, transparent);
+  text-underline-offset: 3px;
+}
+.smd-root a:hover { text-decoration-color: currentColor; }
+
+/* Lists: chevron bullets carried over from the 0.2 renderer. */
+.smd-root ul, .smd-root ol { margin: 0.6em 0; padding-left: 1.6em; }
+.smd-root ul { list-style-type: '›  '; }
+.smd-root ul ul { list-style-type: '–  '; }
+.smd-root li { margin: 0.3em 0; padding-left: 0.1em; }
+.smd-root li::marker { color: var(--smd-muted, #a1a1aa); font-weight: 600; }
+.smd-root li > p { margin: 0.3em 0; }
+.smd-root li > ul, .smd-root li > ol { margin: 0.2em 0; }
+.smd-root li:has(> input[type='checkbox']) { list-style: none; margin-left: -1.3em; }
+.smd-root input[type='checkbox'] { margin-right: 0.5em; accent-color: var(--smd-accent, #56eeff); }
+
+.smd-root blockquote {
+  margin: 0.9em 0;
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 3px solid color-mix(in srgb, var(--smd-link, #8f96ff) 65%, transparent);
+  color: var(--smd-muted, #a1a1aa);
+}
+
+.smd-root hr {
+  border: 0;
+  height: 1px;
+  margin: 1.6em 0;
+  background: linear-gradient(90deg, transparent, var(--smd-border, rgb(255 255 255 / 0.1)) 15%, var(--smd-border, rgb(255 255 255 / 0.1)) 85%, transparent);
+}
+
+.smd-root img { max-width: 100%; border-radius: 8px; }
+
+.smd-root :not(pre) > code {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  padding: 0.12em 0.4em;
+  border-radius: 5px;
+  background: var(--smd-inline-code-bg, rgb(255 255 255 / 0.08));
+  color: var(--smd-inline-code-fg, #fde68a);
+}
+
+/* ── Tables ─────────────────────────────────────────────────────────────── */
+
+.smd-table-wrap {
+  margin: 1em 0;
+  overflow-x: auto;
+  border: 1px solid var(--smd-border, rgb(255 255 255 / 0.1));
+  border-radius: 10px;
+}
+.smd-root table { width: 100%; border-collapse: collapse; font-size: 0.94em; }
+.smd-root th, .smd-root td {
+  padding: 0.55em 0.9em;
+  border-bottom: 1px solid var(--smd-border, rgb(255 255 255 / 0.1));
+  text-align: left;
+  vertical-align: top;
+}
+.smd-root th { font-weight: 600; color: var(--smd-heading, #fafafa); background: rgb(255 255 255 / 0.04); }
+.smd-root tbody tr:nth-child(even) { background: var(--smd-table-stripe, rgb(255 255 255 / 0.03)); }
+.smd-root tbody tr:last-child td { border-bottom: 0; }
+
+/* ── Math ───────────────────────────────────────────────────────────────── */
+
+.smd-root .katex-display { margin: 1em 0; overflow-x: auto; overflow-y: hidden; padding: 0.2em 0; }
+.smd-root .katex { font-size: 1.08em; }
+
+/* ── Code blocks ────────────────────────────────────────────────────────── */
+
+.smd-cb {
+  position: relative;
+  margin: 1em 0;
+  border: 1px solid var(--smd-border, rgb(255 255 255 / 0.1));
+  border-radius: 10px;
+  background: var(--smd-cb-bg, #0f1420);
+}
+
+.smd-cb-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 2.3rem;
+  padding: 0 0.6rem 0 1rem;
+  background: var(--smd-cb-header-bg, #171b26);
+  border-bottom: 1px solid var(--smd-border, rgb(255 255 255 / 0.1));
+  border-radius: 10px 10px 0 0;
+}
+
+.smd-cb-lang {
+  font-size: 0.78rem;
+  color: var(--smd-muted, #a1a1aa);
+  text-transform: lowercase;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}
+
+.smd-cb-copy {
+  font: inherit;
+  font-size: 0.78rem;
+  color: var(--smd-muted, #a1a1aa);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.15rem 0.6rem;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+}
+.smd-cb-copy:hover { color: var(--smd-fg, #e4e4e7); border-color: #646cff; }
+.smd-cb-copy[data-copied] { color: #4ade80; }
+
+.smd-root pre.smd-cb-pre,
+pre.smd-cb-pre[class*='language-'] {
+  margin: 0;
+  padding: 0.9rem 1rem 1rem;
+  background: transparent !important;
+  border-radius: 0 0 10px 10px;
+  overflow-x: auto;
+  font-size: 0.86rem;
+  line-height: 1.6;
+  text-shadow: none;
+}
+.smd-cb-pre code,
+.smd-cb-pre code[class*='language-'] {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: inherit;
+  background: none;
+  padding: 0;
+  text-shadow: none;
+  white-space: pre;
+}
+.smd-cb-tail { color: var(--smd-fg, #e4e4e7); }
+
+/* ── Streaming ──────────────────────────────────────────────────────────── */
+
+.smd-fade { animation: smd-fade-in var(--smd-fade-duration, 0.5s) ease-out both; }
+
+@keyframes smd-fade-in {
+  from { opacity: 0; }
   to { opacity: 1; }
 }
 
-/* ── CodeBlock ─────────────────────────────────────────────────────────── */
-
-.smd-code-wrapper {
-  position: relative;
-}
-
-.smd-code-header {
-  z-index: 10;
-  height: 2.5rem;
-  background: #1a1a1a;
-  width: 100%;
-  position: absolute;
-  top: 0;
-  left: 0;
-  border-radius: 0.375rem 0.375rem 0 0;
-  display: flex;
-  align-items: center;
-}
-
-.smd-code-lang {
-  padding-inline-start: 1.25rem;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  color: #9ca3af;
-}
-
-.smd-code-copy-sticky {
-  position: sticky;
-  top: 2.5rem;
-  z-index: 10;
-}
-
-.smd-code-copy-area {
-  position: absolute;
-  inset-inline-end: 0;
-  top: 0;
-  display: flex;
-  height: 2.5rem;
-  align-items: center;
-  padding-inline-end: 1rem;
-}
-
-.smd-code-copy-btn {
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  background: #1a1a1a;
-  border-radius: 0.125rem;
-  cursor: pointer;
-  font-weight: 700;
-  padding: 5px 8px;
-  border: 1px solid transparent;
-  transition: all 0.15s ease;
-  color: inherit;
-}
-
-.smd-code-copy-btn:hover {
-  border-color: #646cff;
-}
-
-.smd-code-pre {
-  border-radius: 0.5rem;
-  margin: 1rem 0;
-  position: relative;
-  overflow: auto !important;
-  padding-left: 0 !important;
-  padding-right: 0 !important;
-  padding-bottom: 0 !important;
-  padding-top: 2.5rem !important;
-}
-
-.smd-code-spacer {
-  padding-top: 1rem;
-}
-
-.smd-code-element {
-  width: 100%;
-  display: block;
-  overflow: visible;
-  padding-left: 1rem;
-  padding-right: 1rem;
-}
-
-.smd-code-element--empty {
-  padding-bottom: 1.5rem;
-}
-
-.smd-code-text-wrapper {
-  overflow: hidden;
-}
-
-.smd-code-text {
-  padding-left: 1rem;
-  padding-right: 1rem;
-}
-
-.smd-code-text--has-content {
-  padding-bottom: 1.5rem;
-}
-
-/* ── Table ──────────────────────────────────────────────────────────────── */
-
-.smd-table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 0.75rem 0;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-}
-
-.smd-thead-row {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.smd-th {
-  padding: 0.375rem 0.75rem;
-  text-align: left;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.smd-tbody-row {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.smd-tbody-row:nth-child(even) {
-  background: rgba(255, 255, 255, 0.03);
-}
-
-.smd-td {
-  padding: 0.375rem 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-/* ── Inline Code ─────────────────────────────────────────────────────── */
-
-.smd-inline-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  color: #fef3c7;
-}
-
-/* ── Text Tokens ─────────────────────────────────────────────────────── */
-
-.smd-text-h1 {
-  font-size: 1.875rem;
-  line-height: 2.25rem;
-}
-
-.smd-text-h2 {
-  font-size: 1.5rem;
-  line-height: 2rem;
-}
-
-.smd-text-h3 {
-  font-size: 1.25rem;
-  line-height: 1.75rem;
-}
-
-.smd-text-bold {
-  font-weight: 700;
-}
-
-.smd-text-code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  color: #fef3c7;
-}
-
-/* ── Horizontal Rule ─────────────────────────────────────────────────── */
-
-.smd-hr {
-  opacity: 0.6;
-  height: 0.125rem;
-  background: #f3f4f6;
-  border-radius: 1rem;
-  margin-right: 1.25rem;
-  margin-top: 0.5rem;
-  margin-bottom: 0.5rem;
-  border: none;
-}
-
-/* ── List Item ───────────────────────────────────────────────────────── */
-
-.smd-list-marker {
-  font-size: 0.75rem;
-}
-
-/* ── Math ────────────────────────────────────────────────────────────── */
-
-.smd-math-fallback {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  color: #fde68a;
-}
-
-.smd-math-block {
-  padding: 0.75rem 0;
-}
-
-.smd-math-inline {
+.smd-caret {
   display: inline-block;
-  padding: 0.25rem 0.5rem;
+  width: 0.6em;
+  height: 0.6em;
+  margin-left: 0.25em;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: 0.05em;
+  animation: smd-caret-pulse 1.1s ease-in-out infinite;
+}
+.smd-caret-code { width: 0.5em; height: 0.5em; margin-left: 0.1em; opacity: 0.8; }
+
+@keyframes smd-caret-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.8); }
+  50% { opacity: 1; transform: scale(1); }
 }
 
-/* ── Math animations ─────────────────────────────────────────────────── */
-
-.smd-math-block-enter {
-  animation: smd-mathBlockReveal 0.3s ease-out forwards;
-}
-
-@keyframes smd-mathBlockReveal {
-  from {
-    opacity: 0;
-    filter: blur(4px);
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0);
-    transform: scale(1);
-  }
+@media (prefers-reduced-motion: reduce) {
+  .smd-fade, .smd-caret { animation: none; }
 }

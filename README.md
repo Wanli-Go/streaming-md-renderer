@@ -1,90 +1,98 @@
 # streaming-md-renderer
 
-**Version 0.2.0**
+**Version 0.3.0**
 
-A real-time streaming markdown tokenizer and React renderer designed specifically for LLM chat interfaces.
+Streaming-safe Markdown for LLM chat UIs, in React.
 
-Processes text **chunk-by-chunk** as it arrives from streaming APIs (OpenAI, Anthropic, DeepSeek, SSE, etc.), with excellent support for code blocks with live animations, tables, and LaTeX math.
+Pass the text received so far on every update. The renderer parses the **whole** text with a real CommonMark/GFM parser, so the result never depends on how a provider happens to chunk its stream. Finished blocks are memoised, and only the trailing block re-renders. While streaming, that block also gets:
 
-## Features
+- **tail repair** — half-received syntax (`**bol`, `[link](htt`, a lone `- `, a table header without its `|---|` row, an open `$$`) is closed or hidden instead of flashing raw markup;
+- **word fade-in** — newly arrived words (CJK per character) fade in; words already on screen never replay their animation;
+- **a streaming caret** at the end of the text;
+- **live code blocks** — completed lines are Prism-highlighted, the line being typed fades in character group by character group.
 
-- **Streaming-first** design with robust chunk boundary handling
-- Real-time **code blocks** with character-by-character animation + Prism syntax highlighting
-- **LaTeX math** support (inline and display) via KaTeX
-- **GitHub-style tables** with streaming row accumulation
-- Headings, bold, inline code, horizontal rules, lists
-- Two modes: `streaming` (animated) and `static` (for chat history)
-- High-level `useStreamingMarkdown()` hook for instant integration
-- Framework-agnostic parser + convenient React layer
+Also included: GFM tables, task lists and strikethrough, KaTeX math (`$…$`, `$$…$$`, and the `\(…\)` / `\[…\]` forms LLMs like to emit), Prism highlighting for ~40 languages, copy buttons with feedback, a sticky code header, and safe-by-default rendering (no raw HTML).
 
-## Quick Start
-
-### Recommended: High-level hook
+## Quick start
 
 ```tsx
-import { useStreamingMarkdown } from 'streaming-md-renderer/react';
+import { StreamingMarkdown } from 'streaming-md-renderer';
 
-function StreamingMessage() {
-  const { rendered, appendChunk, reset, isEmpty } = useStreamingMarkdown({
-    mode: 'streaming',        // or 'static'
-    reduceMotion: false,
-    language: 'en'            // for copy button text
-  });
-
-  // Call this when you receive a chunk from your LLM
-  const onReceiveChunk = (chunk: string) => {
-    appendChunk(chunk);
-  };
-
-  return (
-    <div className="prose prose-invert max-w-none">
-      {isEmpty ? <div className="italic text-zinc-500">Thinking...</div> : rendered}
-    </div>
-  );
+function AssistantMessage({ text, done }: { text: string; done: boolean }) {
+  return <StreamingMarkdown text={text} streaming={!done} />;
 }
 ```
 
-### Low-level API (for advanced control)
+For finished content (history, notes):
 
 ```tsx
-import { ContentProcessor } from 'streaming-md-renderer';
-import { useUnifiedCodeBlockManager, renderSimpleToken } from 'streaming-md-renderer/react';
+import { Markdown } from 'streaming-md-renderer';
 
-const processor = new ContentProcessor();
-const codeBlockManager = useUnifiedCodeBlockManager({ mode: 'streaming' });
+<Markdown text={note} />;
 ```
 
-## Installation
+### Props
+
+| prop | type | default | |
+|---|---|---|---|
+| `text` | `string` | — | Accumulated Markdown (not a delta). |
+| `streaming` | `boolean` | `false` | More text is still arriving: enables tail repair, fade-in and caret. |
+| `animate` | `boolean` | `true` | Fade in new words. Pass `false` for reduced motion (also honoured via `prefers-reduced-motion`). |
+| `caret` | `boolean` | `streaming` | Show the streaming caret. |
+| `locale` | `'en' \| 'zh'` | `'en'` | Code block button labels. |
+| `className` | `string` | | Added to the `.smd-root` element. |
+| `onCopyCode` | `(code) => void` | | Called after a code block was copied. |
+
+### Theming
+
+Everything is scoped under `.smd-root`. Override any of these custom properties on `.smd-root` or an ancestor:
+
+`--smd-fg --smd-heading --smd-muted --smd-faint --smd-border --smd-link --smd-accent --smd-inline-code-bg --smd-inline-code-fg --smd-code-bg --smd-code-header-bg --smd-table-stripe --smd-error --smd-fade-duration`
+
+The defaults are dark-theme values written as `var()` fallbacks, so your values always win, whatever the cascade-layer order.
+
+### Lower-level helpers
+
+```ts
+import { splitBlocks, repairTail, normalizeMarkdown, isOpenFence, segmentText, highlight } from 'streaming-md-renderer';
+```
+
+- `normalizeMarkdown(md)` — `\(…\)`/`\[…\]` → remark-math syntax and currency escaping (`$5` stays text), outside code only.
+- `splitBlocks(md)` — lossless split into top-level blocks (marked's lexer).
+- `repairTail(block)` — make a half-received block render cleanly.
+- `highlight(code, lang)` / `resolveLanguage(info)` — Prism with common aliases (`ts`, `py`, `sh`, `c++`, …).
+
+## Why 0.3 changed the pipeline
+
+0.2 tokenised each *chunk* as it arrived. Its decisions depended on chunk boundaries, for example "a chunk containing `` ``` `` starts a fence", or "a chunk containing `-` at line start is a list marker". Feeding the same Markdown in different chunkings gave different output:
+
+| chunking | what happened (0.2) |
+|---|---|
+| per line (many local servers) | headings and whole paragraphs vanished |
+| per character | `##` rendered as h1, `**bold**` stayed literal, fences never detected |
+| per word / 4 characters (OpenAI-like) | code language became `print("hi")` / `ytho`; inline-code styling leaked into the rest of the answer |
+
+0.3 renders `f(accumulated text)`, so every chunking produces the same result. The test suite renders **every prefix** of a mixed document (Chinese text, nested emphasis, links, tables, math, code) and asserts that no raw syntax is ever visible.
+
+## Compatibility
+
+- `useStreamingMarkdown()` and `useStaticMarkdown()` keep their 0.2 signatures (`rendered`, `appendChunk`, `reset`, `getRawContent`, `isEmpty`), now backed by the new renderer.
+- The 0.2 tokenizer and token renderers are still shipped, unchanged:
+  - `streaming-md-renderer/parser` → `ContentProcessor`
+  - `streaming-md-renderer/legacy` → everything 0.2 exported (`renderSimpleToken`, `useUnifiedCodeBlockManager`, …)
+- `streaming-md-renderer/react` is an alias of the main entry.
+
+## Development
 
 ```bash
-npm install streaming-md-renderer
+npm install
+npm test        # vitest: core helpers + streaming render tests
+npm run build   # tsc → dist/
+npm run demo    # chunking playground: 0.2 vs 0.3 side by side
 ```
 
-**Peer dependencies:**
-- `react >= 18`
-- `prismjs` (for code block syntax highlighting)
-
-## Live Demo
-
-Open `demo/index.html` to see both streaming and static rendering in action.
-
-## API Overview
-
-- `useStreamingMarkdown(options)` — High-level hook (recommended)
-- `ContentProcessor` — Core streaming tokenizer
-- `useUnifiedCodeBlockManager({ mode: 'streaming' | 'static' })` — Code block state manager
-- `renderSimpleToken()` — Renders simple markdown elements
-- `CodeBlock` — Beautiful code block component with copy button
-
-## Mode Options
-
-- **`streaming`**: Real-time typewriter animation, uses `flushSync` for smooth updates
-- **`static`**: Faster, synchronous updates suitable for chat history
+Peer dependency: `react >= 18`.
 
 ## License
 
 MIT
-
----
-
-Built for smooth LLM chat experiences.
