@@ -80,6 +80,7 @@
   },
   "sideEffects": [
     "**/*.css",
+    "./dist/index.js",
     "./dist/react/prism.js",
     "./dist/legacy/react/util/prismSetup.js",
     "./dist/legacy/react/components/CodeBlock.js"
