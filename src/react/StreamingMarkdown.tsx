@@ -1,4 +1,4 @@
-import React, { createContext, memo, useContext, useMemo, useRef } from 'react';
+import React, { createContext, memo, useContext, useId, useMemo, useRef } from 'react';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -60,7 +60,9 @@ const Pre: Components['pre'] = ({ node }) => {
 
 const COMPONENTS: Components = {
   pre: Pre,
-  a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+  // In-page anchors (footnotes) stay in the page; other links open a new tab.
+  a: ({ node: _node, ...props }) =>
+    props.href?.startsWith('#') ? <a {...props} /> : <a {...props} target="_blank" rel="noopener noreferrer" />,
   table: ({ node: _node, ...props }) => (
     <div className="smd-table-wrap">
       <table {...props} />
@@ -81,9 +83,10 @@ interface BlockProps {
   openFence: boolean;
   animate: boolean;
   caret: boolean;
+  idPrefix: string;
 }
 
-const MarkdownBlock = memo(function MarkdownBlock({ markdown, tail, openFence, animate, caret }: BlockProps) {
+const MarkdownBlock = memo(function MarkdownBlock({ markdown, tail, openFence, animate, caret, idPrefix }: BlockProps) {
   const rehypePlugins = useMemo<Options['rehypePlugins']>(
     () => (tail ? [KATEX, [rehypeStreaming, { fade: animate, caret: caret && !openFence }]] : STATIC_REHYPE),
     [tail, animate, caret, openFence],
@@ -92,7 +95,12 @@ const MarkdownBlock = memo(function MarkdownBlock({ markdown, tail, openFence, a
   if (!markdown.trim()) return null;
   return (
     <BlockContext.Provider value={ctx}>
-      <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={rehypePlugins} components={COMPONENTS}>
+      <ReactMarkdown
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={rehypePlugins}
+        remarkRehypeOptions={{ clobberPrefix: idPrefix }}
+        components={COMPONENTS}
+      >
         {markdown}
       </ReactMarkdown>
     </BlockContext.Provider>
@@ -121,6 +129,8 @@ export const StreamingMarkdown: React.FC<StreamingMarkdownProps> = ({
   const config = useMemo(() => ({ locale, onCopyCode: onCopyRef }), [locale]);
   const blocks = useMemo(() => splitBlocks(normalizeMarkdown(text)), [text]);
   const showCaret = caret ?? streaming;
+  // Footnote ids must stay unique when several documents share a page.
+  const idPrefix = `smd${useId().replace(/\W/g, '')}-`;
 
   return (
     <ConfigContext.Provider value={config}>
@@ -135,6 +145,7 @@ export const StreamingMarkdown: React.FC<StreamingMarkdownProps> = ({
               openFence={isTail && isOpenFence(block)}
               animate={isTail && animate}
               caret={isTail && showCaret}
+              idPrefix={idPrefix}
             />
           );
         })}

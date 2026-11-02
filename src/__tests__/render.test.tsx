@@ -111,6 +111,17 @@ describe('StreamingMarkdown', () => {
     expect(html).toContain('<strong>wor<i class="smd-caret"');
   });
 
+  it('renders footnotes with in-page links and per-document ids', () => {
+    const doc = <StreamingMarkdown text={'A claim.[^1]\n\nMore.\n\n[^1]: The source.'} />;
+    const html = renderToStaticMarkup(doc);
+    expect(html).toContain('data-footnote-ref');
+    expect(html).toContain('The source.');
+    expect(html).not.toMatch(/href="#[^"]*"[^>]*target=/);
+    const two = renderToStaticMarkup(<>{doc}{doc}</>);
+    const ids = [...two.matchAll(/id="([^"]*fn-1)"/g)].map((m) => m[1]);
+    expect(new Set(ids).size).toBe(2);
+  });
+
   it('renders currency as text, not math', () => {
     const html = render('It costs $5 and $10 today.', false);
     expect(html).not.toContain('katex');

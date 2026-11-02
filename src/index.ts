@@ -1,4 +1,3 @@
-import 'prismjs/themes/prism-okaidia.css';
 import './react/styles.css';
 
 // React renderer (recommended)

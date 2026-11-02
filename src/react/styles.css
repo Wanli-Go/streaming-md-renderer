@@ -2,15 +2,16 @@
    Everything is scoped under .smd-root. Theme by setting any of these custom
    properties on .smd-root or an ancestor (defaults are inline fallbacks, so
    they never out-rank your values):
-   --smd-fg --smd-muted --smd-faint --smd-border --smd-link --smd-accent
+   --smd-fg --smd-muted --smd-border --smd-link --smd-accent
    --smd-inline-code-bg --smd-inline-code-fg --smd-cb-bg --smd-cb-header-bg
-   --smd-table-stripe --smd-error --smd-fade-duration --smd-heading */
+   --smd-table-stripe --smd-error --smd-fade-duration --smd-heading
+   Every style the output relies on is set here, so CSS resets in the host
+   page (e.g. Tailwind's preflight) don't change it. */
 
 .smd-root {
   color: var(--smd-fg, #e4e4e7);
   line-height: 1.75;
   overflow-wrap: anywhere;
-  font-size: inherit;
 }
 
 .smd-root > :first-child,
@@ -37,7 +38,7 @@
 
 .smd-root a {
   color: var(--smd-link, #8f96ff);
-  text-decoration: underline;
+  text-decoration-line: underline;
   text-decoration-color: color-mix(in srgb, var(--smd-link, #8f96ff) 40%, transparent);
   text-underline-offset: 3px;
 }
@@ -47,12 +48,13 @@
 .smd-root ul, .smd-root ol { margin: 0.6em 0; padding-left: 1.6em; }
 .smd-root ul { list-style-type: '›  '; }
 .smd-root ul ul { list-style-type: '–  '; }
+.smd-root ol { list-style-type: decimal; }
 .smd-root li { margin: 0.3em 0; padding-left: 0.1em; }
 .smd-root li::marker { color: var(--smd-muted, #a1a1aa); font-weight: 600; }
 .smd-root li > p { margin: 0.3em 0; }
 .smd-root li > ul, .smd-root li > ol { margin: 0.2em 0; }
 .smd-root li:has(> input[type='checkbox']) { list-style: none; margin-left: -1.3em; }
-.smd-root input[type='checkbox'] { margin-right: 0.5em; accent-color: var(--smd-accent, #56eeff); }
+.smd-root input[type='checkbox'] { margin: 0 0.5em 0 0; font: inherit; accent-color: var(--smd-accent, #56eeff); }
 
 .smd-root blockquote {
   margin: 0.9em 0;
@@ -68,7 +70,24 @@
   background: linear-gradient(90deg, transparent, var(--smd-border, rgb(255 255 255 / 0.1)) 15%, var(--smd-border, rgb(255 255 255 / 0.1)) 85%, transparent);
 }
 
-.smd-root img { max-width: 100%; border-radius: 8px; }
+/* GFM footnotes; their "Footnotes" heading is for screen readers only. */
+.smd-root sup { position: relative; top: -0.5em; vertical-align: baseline; font-size: 0.75em; line-height: 0; }
+.smd-root .footnotes {
+  margin-top: 1.6em;
+  border-top: 1px solid var(--smd-border, rgb(255 255 255 / 0.1));
+  font-size: 0.88em;
+  color: var(--smd-muted, #a1a1aa);
+}
+.smd-root .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.smd-root img { display: inline; vertical-align: middle; max-width: 100%; border-radius: 8px; }
 
 .smd-root :not(pre) > code {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
@@ -148,27 +167,39 @@
 .smd-cb-copy:hover { color: var(--smd-fg, #e4e4e7); border-color: #646cff; }
 .smd-cb-copy[data-copied] { color: #4ade80; }
 
-.smd-root pre.smd-cb-pre,
-pre.smd-cb-pre[class*='language-'] {
+pre.smd-cb-pre {
   margin: 0;
   padding: 0.9rem 1rem 1rem;
-  background: transparent !important;
   border-radius: 0 0 10px 10px;
   overflow-x: auto;
+  color: #f8f8f2;
   font-size: 0.86rem;
   line-height: 1.6;
-  text-shadow: none;
+  tab-size: 4;
 }
-.smd-cb-pre code,
-.smd-cb-pre code[class*='language-'] {
+.smd-cb-pre code {
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: inherit;
-  background: none;
-  padding: 0;
-  text-shadow: none;
   white-space: pre;
 }
 .smd-cb-tail { color: var(--smd-fg, #e4e4e7); }
+
+/* Prism token colours (okaidia), kept to code blocks. To colour highlight()
+   output elsewhere, put it inside an element with class .smd-tokens. */
+:is(.smd-cb-pre, .smd-tokens) .token:is(.comment, .prolog, .doctype, .cdata) { color: #8292a2; }
+:is(.smd-cb-pre, .smd-tokens) .token.punctuation { color: #f8f8f2; }
+:is(.smd-cb-pre, .smd-tokens) .token.namespace { opacity: 0.7; }
+:is(.smd-cb-pre, .smd-tokens) .token:is(.property, .tag, .constant, .symbol, .deleted) { color: #f92672; }
+:is(.smd-cb-pre, .smd-tokens) .token:is(.boolean, .number) { color: #ae81ff; }
+:is(.smd-cb-pre, .smd-tokens) .token:is(.selector, .attr-name, .string, .char, .builtin, .inserted) { color: #a6e22e; }
+:is(.smd-cb-pre, .smd-tokens) .token:is(.operator, .entity, .url, .variable) { color: #f8f8f2; }
+:is(.smd-cb-pre, .smd-tokens) :is(.language-css, .style) .token.string { color: #f8f8f2; }
+:is(.smd-cb-pre, .smd-tokens) .token:is(.atrule, .attr-value, .function, .class-name) { color: #e6db74; }
+:is(.smd-cb-pre, .smd-tokens) .token.keyword { color: #66d9ef; }
+:is(.smd-cb-pre, .smd-tokens) .token:is(.regex, .important) { color: #fd971f; }
+:is(.smd-cb-pre, .smd-tokens) .token:is(.important, .bold) { font-weight: bold; }
+:is(.smd-cb-pre, .smd-tokens) .token.italic { font-style: italic; }
+:is(.smd-cb-pre, .smd-tokens) .token.entity { cursor: help; }
 
 /* ── Streaming ──────────────────────────────────────────────────────────── */
 

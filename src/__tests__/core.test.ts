@@ -57,6 +57,12 @@ describe('splitBlocks', () => {
     expect(blocks).toHaveLength(2);
   });
 
+  it('keeps a document with footnotes in one block', () => {
+    const doc = 'A claim.[^1]\n\nMore.\n\n[^1]: The source.\n';
+    expect(splitBlocks(doc)).toEqual([doc]);
+    expect(splitBlocks('```\n[^1]: code\n```\n\nafter')).toHaveLength(2);
+  });
+
   it('detects open fences', () => {
     expect(isOpenFence('```js\nconst a')).toBe(true);
     expect(isOpenFence('```')).toBe(true);

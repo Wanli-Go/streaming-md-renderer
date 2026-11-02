@@ -28,11 +28,13 @@ export function splitBlocks(markdown: string): string[] {
     }
     blocks.push(token.raw);
   }
-  // marked drops link reference definitions from the token stream; if there
-  // are any, fall back to one block so references still resolve.
-  if (blocks.join('').length !== markdown.length && /^\s{0,3}\[[^\]]+\]:/m.test(markdown)) {
-    return [markdown];
-  }
+  // References resolve across the whole document, so a document with link
+  // reference definitions or footnotes stays one block. marked drops reference
+  // definitions from the token stream but keeps footnote definitions as
+  // paragraphs, hence two checks.
+  const droppedDefinition = blocks.join('').length !== markdown.length && /^\s{0,3}\[[^\]]+\]:/m.test(markdown);
+  const footnote = tokens.some((t) => t.type !== 'code' && /^ {0,3}\[\^[^\]\s]+\]:/m.test(t.raw));
+  if (droppedDefinition || footnote) return [markdown];
   return blocks;
 }
 

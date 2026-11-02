@@ -11,7 +11,7 @@ Pass the text received so far on every update. The renderer parses the **whole**
 - **a streaming caret** at the end of the text;
 - **live code blocks** — completed lines are Prism-highlighted, the line being typed fades in character group by character group.
 
-Also included: GFM tables, task lists and strikethrough, KaTeX math (`$…$`, `$$…$$`, and the `\(…\)` / `\[…\]` forms LLMs like to emit), Prism highlighting for ~40 languages, copy buttons with feedback, a sticky code header, and safe-by-default rendering (no raw HTML).
+Also included: GFM tables, task lists, strikethrough and footnotes, KaTeX math (`$…$`, `$$…$$`, and the `\(…\)` / `\[…\]` forms LLMs like to emit), Prism highlighting for ~40 languages, copy buttons with feedback, a sticky code header, and safe-by-default rendering (no raw HTML).
 
 ## Quick start
 
@@ -40,16 +40,16 @@ import { Markdown } from 'streaming-md-renderer';
 | `animate` | `boolean` | `true` | Fade in new words. Pass `false` for reduced motion (also honoured via `prefers-reduced-motion`). |
 | `caret` | `boolean` | `streaming` | Show the streaming caret. |
 | `locale` | `'en' \| 'zh'` | `'en'` | Code block button labels. |
-| `className` | `string` | | Added to the `.smd-root` element. |
+| `className` | `string` | | Added to the `.smd-root` element. Font size is inherited, so a size class here sets the text size. |
 | `onCopyCode` | `(code) => void` | | Called after a code block was copied. |
 
 ### Theming
 
 Everything is scoped under `.smd-root`. Override any of these custom properties on `.smd-root` or an ancestor:
 
-`--smd-fg --smd-heading --smd-muted --smd-faint --smd-border --smd-link --smd-accent --smd-inline-code-bg --smd-inline-code-fg --smd-code-bg --smd-code-header-bg --smd-table-stripe --smd-error --smd-fade-duration`
+`--smd-fg --smd-heading --smd-muted --smd-border --smd-link --smd-accent --smd-inline-code-bg --smd-inline-code-fg --smd-cb-bg --smd-cb-header-bg --smd-table-stripe --smd-error --smd-fade-duration`
 
-The defaults are dark-theme values written as `var()` fallbacks, so your values always win, whatever the cascade-layer order.
+The defaults are dark-theme values written as `var()` fallbacks, so your values always win, whatever the cascade-layer order. The stylesheet sets every style the output relies on (list markers, image flow, code colours), so a CSS reset such as Tailwind's preflight doesn't change it, and nothing it ships styles elements outside the renderer. It is not in a cascade layer, so in a layered setup (Tailwind v4) its own declarations beat your utility classes: restyle through the custom properties, or plain CSS on `.smd-root` selectors.
 
 ### Lower-level helpers
 
@@ -60,7 +60,7 @@ import { splitBlocks, repairTail, normalizeMarkdown, isOpenFence, segmentText, h
 - `normalizeMarkdown(md)` — `\(…\)`/`\[…\]` → remark-math syntax and currency escaping (`$5` stays text), outside code only.
 - `splitBlocks(md)` — lossless split into top-level blocks (marked's lexer).
 - `repairTail(block)` — make a half-received block render cleanly.
-- `highlight(code, lang)` / `resolveLanguage(info)` — Prism with common aliases (`ts`, `py`, `sh`, `c++`, …).
+- `highlight(code, lang)` / `resolveLanguage(info)` — Prism with common aliases (`ts`, `py`, `sh`, `c++`, …). Put the HTML inside an element with class `smd-tokens` to get the code-block colours.
 
 ## Why 0.3 changed the pipeline
 
