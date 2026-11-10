@@ -107,11 +107,14 @@
   border-radius: 10px;
 }
 .smd-root table { width: 100%; border-collapse: collapse; font-size: 0.94em; }
+/* Cells break words only where a word cannot fit: `anywhere` (the root's) would let
+   a column shrink to one letter beside long ones; too wide, the table scrolls. */
 .smd-root th, .smd-root td {
   padding: 0.55em 0.9em;
   border-bottom: 1px solid var(--smd-border, rgb(255 255 255 / 0.1));
   text-align: left;
   vertical-align: top;
+  overflow-wrap: break-word;
 }
 .smd-root th { font-weight: 600; color: var(--smd-heading, #fafafa); background: rgb(255 255 255 / 0.04); }
 .smd-root tbody tr:nth-child(even) { background: var(--smd-table-stripe, rgb(255 255 255 / 0.03)); }
