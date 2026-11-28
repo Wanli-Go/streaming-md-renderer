@@ -11,7 +11,7 @@ Pass the text received so far on every update. The renderer parses the **whole**
 - **a streaming caret** at the end of the text;
 - **live code blocks** — completed lines are Prism-highlighted, the line being typed fades in character group by character group.
 
-Also included: GFM tables, task lists, strikethrough and footnotes, KaTeX math (`$…$`, `$$…$$`, and the `\(…\)` / `\[…\]` forms LLMs like to emit), Prism highlighting for ~40 languages, copy buttons with feedback, a sticky code header, and safe-by-default rendering (no raw HTML).
+Also included: GFM tables, task lists, strikethrough (`~~text~~`; a single `~` strikes only between whitespace, so `~5 … ~7` and `3~5` stay text) and footnotes, KaTeX math (`$…$`, `$$…$$`, and the `\(…\)` / `\[…\]` forms LLMs like to emit), Prism highlighting for ~40 languages, copy buttons with feedback, a sticky code header, and safe-by-default rendering (no raw HTML).
 
 ## Quick start
 

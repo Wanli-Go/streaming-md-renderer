@@ -9,6 +9,7 @@ import { splitBlocks, isOpenFence } from '../core/blocks';
 import { normalizeMarkdown } from '../core/normalize';
 import { repairTail } from '../core/repair';
 import rehypeStreaming from './rehypeStreaming';
+import remarkTilde from './remarkTilde';
 import CodeBlock from './CodeBlock';
 
 export interface StreamingMarkdownProps {
@@ -70,7 +71,7 @@ const COMPONENTS: Components = {
   ),
 };
 
-const REMARK_PLUGINS: Options['remarkPlugins'] = [remarkGfm, [remarkMath, { singleDollarTextMath: true }]];
+const REMARK_PLUGINS: Options['remarkPlugins'] = [remarkGfm, remarkTilde, [remarkMath, { singleDollarTextMath: true }]];
 const KATEX: NonNullable<Options['rehypePlugins']>[number] = [
   rehypeKatex,
   { throwOnError: false, strict: 'ignore', errorColor: 'var(--smd-error, #f87171)' },

@@ -127,4 +127,27 @@ describe('StreamingMarkdown', () => {
     expect(html).not.toContain('katex');
     expect(visibleProse(html)).toContain('$5 and $10');
   });
+
+  it('strikes with a single tilde only between whitespace', () => {
+    // Tildes that mean "about", a range, a short file name: text on both sides of one of them, so nothing pairs.
+    for (const text of [
+      '(4K/75 Hz, no USB-C) ~CNY 1,199 (~$179), **A27U Type-C** (4K/75 Hz + 90 W USB-C) ~CNY 1,399 (~$210).',
+      '大约 3~5 天，价格 100~200 元',
+      '版本 `1.2`~`1.4` 和 `2.0`~`2.2`',
+      'PROGRA~1 and DOCUME~1',
+      'both ~wrong~. and (~wrong~) hug their neighbours',
+    ]) {
+      const html = render(text, false);
+      expect(html, text).not.toContain('<del>');
+      expect((visibleProse(html).match(/~/g) ?? []).length, text).toBe((text.match(/~/g) ?? []).length);
+    }
+    // After whitespace and before it — the edges of a line and of a table cell count.
+    expect(render('this is ~wrong~ right', false)).toContain('this is <del>wrong</del> right');
+    expect(render('~at the start~ and at ~the end~', false)).toContain('<del>at the start</del> and at <del>the end</del>');
+    expect(render('| a |\n|---|\n|~cell~|', false)).toContain('<td><del>cell</del></td>');
+    // Two tildes strike as they always did, wherever they are.
+    expect(render('a~~gone~~b, (~~gone~~).', false)).toContain('a<del>gone</del>b, (<del>gone</del>).');
+    // An address keeps its tildes.
+    expect(render('see https://example.com/~user/a~b today', false)).toContain('href="https://example.com/~user/a~b"');
+  });
 });
