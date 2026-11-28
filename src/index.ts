@@ -3,6 +3,8 @@ import './react/styles.css';
 // React renderer (recommended)
 export { StreamingMarkdown, Markdown } from './react/StreamingMarkdown';
 export type { StreamingMarkdownProps } from './react/StreamingMarkdown';
+export { MarkdownSource } from './react/MarkdownSource';
+export type { MarkdownSourceProps } from './react/MarkdownSource';
 export { CodeBlock } from './react/CodeBlock';
 export type { CodeBlockProps } from './react/CodeBlock';
 export { MathBlock } from './legacy/react/components/MathBlock';
@@ -17,7 +19,7 @@ export type {
 
 // Framework-agnostic helpers
 export { splitBlocks, isOpenFence } from './core/blocks';
-export { normalizeMarkdown, escapeCurrency } from './core/normalize';
+export { normalizeMarkdown, escapeCurrency, currencySigns } from './core/normalize';
 export { repairTail } from './core/repair';
 export { splitByCode, mapProse } from './core/scan';
 export { segmentText } from './react/rehypeStreaming';

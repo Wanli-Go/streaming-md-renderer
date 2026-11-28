@@ -31,6 +31,14 @@ import { Markdown } from 'streaming-md-renderer';
 <Markdown text={note} />;
 ```
 
+For Markdown shown as it was typed — a user's own message, say — every character kept, the syntax included, and styled by what it is (headings, bold, italic, struck text, code highlighted in its language, a table's header): `MarkdownSource`. It reads the text as the renderer does, so what it styles is what would render: `2 * 3 * 4`, `snake_case` and a lone `$5` stay plain.
+
+```tsx
+import { MarkdownSource } from 'streaming-md-renderer';
+
+<MarkdownSource text={question} className="my-size" />;
+```
+
 ### Props
 
 | prop | type | default | |
@@ -49,6 +57,8 @@ Everything is scoped under `.smd-root`. Override any of these custom properties 
 
 `--smd-fg --smd-heading --smd-muted --smd-border --smd-link --smd-accent --smd-inline-code-bg --smd-inline-code-fg --smd-cb-bg --smd-cb-header-bg --smd-table-stripe --smd-error --smd-fade-duration`
 
+`MarkdownSource` is scoped under `.smd-source` and keeps the colour it is given; its headings and code take `--smd-source-heading` and `--smd-source-code`.
+
 The defaults are dark-theme values written as `var()` fallbacks, so your values always win, whatever the cascade-layer order. The stylesheet sets every style the output relies on (list markers, image flow, code colours), so a CSS reset such as Tailwind's preflight doesn't change it, and nothing it ships styles elements outside the renderer. It is not in a cascade layer, so in a layered setup (Tailwind v4) its own declarations beat your utility classes: restyle through the custom properties, or plain CSS on `.smd-root` selectors.
 
 ### Lower-level helpers
@@ -57,7 +67,7 @@ The defaults are dark-theme values written as `var()` fallbacks, so your values 
 import { splitBlocks, repairTail, normalizeMarkdown, isOpenFence, segmentText, highlight } from 'streaming-md-renderer';
 ```
 
-- `normalizeMarkdown(md)` — `\(…\)`/`\[…\]` → remark-math syntax and currency escaping (`$5` stays text), outside code only.
+- `normalizeMarkdown(md)` — `\(…\)`/`\[…\]` → remark-math syntax and currency escaping (`$5` stays text), outside code only; `currencySigns(text)` says where those `$` are.
 - `splitBlocks(md)` — lossless split into top-level blocks (marked's lexer).
 - `repairTail(block)` — make a half-received block render cleanly.
 - `highlight(code, lang)` / `resolveLanguage(info)` — Prism with common aliases (`ts`, `py`, `sh`, `c++`, …). Put the HTML inside an element with class `smd-tokens` to get the code-block colours.

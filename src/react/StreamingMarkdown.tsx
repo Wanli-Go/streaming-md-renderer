@@ -1,7 +1,5 @@
 import React, { createContext, memo, useContext, useId, useMemo, useRef } from 'react';
 import ReactMarkdown, { type Components, type Options } from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import type { Element, ElementContent } from 'hast';
 import 'katex/dist/katex.min.css';
@@ -9,7 +7,7 @@ import { splitBlocks, isOpenFence } from '../core/blocks';
 import { normalizeMarkdown } from '../core/normalize';
 import { repairTail } from '../core/repair';
 import rehypeStreaming from './rehypeStreaming';
-import remarkTilde from './remarkTilde';
+import { REMARK_PLUGINS } from './syntax';
 import CodeBlock from './CodeBlock';
 
 export interface StreamingMarkdownProps {
@@ -71,7 +69,6 @@ const COMPONENTS: Components = {
   ),
 };
 
-const REMARK_PLUGINS: Options['remarkPlugins'] = [remarkGfm, remarkTilde, [remarkMath, { singleDollarTextMath: true }]];
 const KATEX: NonNullable<Options['rehypePlugins']>[number] = [
   rehypeKatex,
   { throwOnError: false, strict: 'ignore', errorColor: 'var(--smd-error, #f87171)' },

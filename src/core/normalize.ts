@@ -36,34 +36,41 @@ export function normalizeMarkdown(markdown: string): string {
  */
 export function escapeCurrency(text: string): string {
   let out = '';
+  let last = 0;
+  for (const i of currencySigns(text)) {
+    out += `${text.slice(last, i)}\\`;
+    last = i;
+  }
+  return out + text.slice(last);
+}
+
+/** Where in `text` a `$` cannot be inline math, by the rule `escapeCurrency` escapes it by. */
+export function currencySigns(text: string): number[] {
+  const signs: number[] = [];
   let i = 0;
   while (i < text.length) {
     const ch = text[i];
     if (ch === '\\') {
-      out += text.slice(i, i + 2);
       i += 2;
       continue;
     }
     if (ch !== '$') {
-      out += ch;
       i++;
       continue;
     }
     if (text[i + 1] === '$') {
-      out += '$$';
       i += 2;
       continue;
     }
     const close = findCloser(text, i);
     if (close === -1) {
-      out += '\\$';
+      signs.push(i);
       i++;
     } else {
-      out += text.slice(i, close + 1);
       i = close + 1;
     }
   }
-  return out;
+  return signs;
 }
 
 function findCloser(text: string, open: number): number {

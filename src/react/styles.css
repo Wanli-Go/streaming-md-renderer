@@ -5,6 +5,7 @@
    --smd-fg --smd-muted --smd-border --smd-link --smd-accent
    --smd-inline-code-bg --smd-inline-code-fg --smd-cb-bg --smd-cb-header-bg
    --smd-table-stripe --smd-error --smd-fade-duration --smd-heading
+   (MarkdownSource, under .smd-source: --smd-source-heading --smd-source-code)
    Every style the output relies on is set here, so CSS resets in the host
    page (e.g. Tailwind's preflight) don't change it. */
 
@@ -203,6 +204,21 @@ pre.smd-cb-pre {
 :is(.smd-cb-pre, .smd-tokens) .token:is(.important, .bold) { font-weight: bold; }
 :is(.smd-cb-pre, .smd-tokens) .token.italic { font-style: italic; }
 :is(.smd-cb-pre, .smd-tokens) .token.entity { cursor: help; }
+
+/* ── MarkdownSource: as typed, the syntax kept ──────────────────────────── */
+
+.smd-source { white-space: pre-wrap; overflow-wrap: break-word; }
+.smd-source .smd-src-heading { color: var(--smd-source-heading, #fd971f); font-weight: 700; }
+.smd-source .smd-src-strong { font-weight: 700; }
+.smd-source .smd-src-em { font-style: italic; }
+.smd-source .smd-src-del { text-decoration: line-through; }
+.smd-source :is(.smd-src-code, .smd-src-pre) {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+.smd-source .smd-src-code { color: var(--smd-source-code, #66d9ef); }
+/* The syntax around a heading, struck text or a header cell: the text's own colour, unstruck. */
+.smd-source .smd-src-mark { color: inherit; text-decoration: none; }
 
 /* ── Streaming ──────────────────────────────────────────────────────────── */
 
