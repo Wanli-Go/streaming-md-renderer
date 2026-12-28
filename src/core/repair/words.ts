@@ -56,8 +56,9 @@ function openBrackets(covered: string, from: number): Bracket[] {
     if (covered[i] === '[') open.push({ open: i });
     if (covered[i] !== ']' || !open.length) continue;
     const last = open.pop()!;
-    const isNote = covered[last.open + 1] === '^';
-    if (!isNote && mayGoOn(covered, i + 1)) return [...open, { ...last, close: i }];
+    // (`[^1]` is complete, and so is the label in `[the docs][a]`.)
+    const isComplete = covered[last.open + 1] === '^' || covered[last.open - 1] === ']';
+    if (!isComplete && mayGoOn(covered, i + 1)) return [...open, { ...last, close: i }];
   }
   return open;
 }
@@ -81,8 +82,8 @@ export function closeCode(tail: Tail): string {
   return '';
 }
 
-/** Marks that have only just come, and other characters that may be the beginning of something. */
-const FRESH = /(?:[*_~]+|(?<=^|\s)!|<|\\|\$)\s*$/;
+/** Marks that have only just come, and other characters that may be the beginning of something: `![`, `<br>`, `\(`. */
+const FRESH = /(?:[*_~]+|(?<=^|\s)!|<(?:b(?:r\s*\/?)?)?|\\|\$)\s*$/i;
 
 /**
  * What is still open is closed: `**bol` becomes `**bol**`. The last to begin is the first to end. Whether marks at the

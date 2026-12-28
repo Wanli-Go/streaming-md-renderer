@@ -12,7 +12,7 @@ A model sends its answer a few characters at a time, and most of the time what h
 | `The area is \(\pi r`        | The area is (\pi r          | The area is                              |
 | `It costs $5 or $10`         | a formula, "5 or"           | It costs $5 or $10                       |
 
-The rule behind it: **what is shown of a text is always a beginning of what will be shown in the end.** No mark appears and then turns into something else, and nothing that a reader has seen goes away again. The tests check this for every beginning of texts made by chance.
+The rule behind it: **what is shown of a text is always a beginning of what will be shown in the end.** No mark appears and then turns into something else, and nothing that a reader has seen goes away again. The tests check this for every beginning of texts made by chance. ([Where it does not hold](#what-it-cannot-do).)
 
 There are two parts, and you can use the first one alone:
 
@@ -72,6 +72,14 @@ Both can be replaced by your own. `highlight` is a function, `(code, language) =
 
 Define components and plugins outside of your own component. If they are new objects every time, everything is drawn again with every word.
 
+### Which Markdown
+
+That of GitHub: tables, task lists, struck words, footnotes, addresses that become links by themselves. Three things are otherwise, because of what models write:
+
+- `**重点：**说明` is bold. By the rules of CommonMark it is not, since they go by the spaces around words, and Chinese, Japanese and Korean have none.
+- `<br>` breaks a line. In the cell of a table there is no other way to do that. All other HTML is shown as it is written.
+- One `~` strikes text only between spaces. GitHub would strike most of "~5 km (~3 miles)".
+
 ### What somebody has typed
 
 `<MarkdownSource text={question} />` shows Markdown the way it was typed, with every character still there, and styles it by what it means: headings and bold words are bold, code has its colours. It is meant for the reader's own messages in a chat. It takes `highlight`, too, and `math` as a yes or no.
@@ -124,7 +132,7 @@ Also there: `cutBlocks(text)` does only the cutting, and `wordsIn(text)` splits 
 
 What a model writes can be the work of somebody else: a page that it has read, for instance.
 
-- **HTML** is shown as text and never becomes part of the page.
+- **HTML** is shown as text and never becomes part of the page, but for `<br>`.
 - **Links** with `javascript:` and other unsafe addresses lose their address. All others open a new tab, which cannot reach your page.
 - **Pictures are loaded from wherever the text says, as soon as they are drawn.** An address can carry data out of a chat (`![](https://example.org/?q=…)`). If your model reads things that you do not trust, do not load them by themselves: `components={{ img: ({ alt }) => <em>{alt}</em> }}`.
 
@@ -144,7 +152,8 @@ Take this one if you want a small core for a parser that you already have, a loo
 
 ## What it cannot do
 
-- `[the docs][1]` shows its brackets until the address `[1]: https://…` has come, and that is often the end of the text. Until then nobody can know that it is a link.
+- `[the docs][1]` shows its brackets until the address `[1]: https://…` has come, and that is often the end of the text. Until then nobody can know that it is a link. It is the same with a footnote, `[^1]`.
+- One `~` may mean "about" or begin struck words. It is shown as it is until a second one ends them.
 - A selection stays where it is in blocks that are complete. In the paragraph that is being written it can be lost at the moment when that is finished.
 - Every update goes through the whole text to find the blocks. That is quick (below a millisecond for 50 KB on a computer of 2026), but it does grow with the text.
 

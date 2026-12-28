@@ -44,6 +44,11 @@ describe('Markdown as it was typed', () => {
     expect(classOf(drawn('| a | b |\n|---|---|\n| 1 | 2 |'), 'a')).toBe('smd-src-heading');
   });
 
+  it('knows marks beside Chinese, and leaves <br> as it is', () => {
+    expect(classOf(drawn('**重点：**说明'), '**重点：**')).toBe('smd-src-strong');
+    expect(seen(drawn('a<br>b'))).toBe('a<br>b');
+  });
+
   it('colours code between its fences', () => {
     const html = drawn('Look:\n\n```ts\nconst x = "<b>";\n```\n\n    indented');
     expect(classOf(html, '```ts\n')).toBe('smd-src-pre');

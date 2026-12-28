@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Katex } from '../src/katex/index.ts';
 import { highlight } from '../src/prism/index.ts';
 import { Markdown, StreamingMarkdown, type StreamingMarkdownProps } from '../src/react/index.ts';
-import { piecesOf, randomFrom, SEEDS, textByChance } from './chance.ts';
+import { piecesOf, randomFrom, SEEDS, textByChance, textWithNotes } from './chance.ts';
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -24,17 +24,29 @@ const TOOLS = { highlight, math: Katex };
 const show = (text: string, props: Partial<StreamingMarkdownProps> = {}) =>
   act(() => root.render(<StreamingMarkdown text={text} streaming {...props} />));
 
+/** What is on the page, but for the order of attributes, and the names that every text has for itself. */
+const page = (): string =>
+  place.innerHTML.replace(/smd_r_\w+_-/g, '').replace(/<\w+((?: [\w-]+="[^"]*")+)/g, (tag, all: string) =>
+    tag.replace(
+      all,
+      all
+        .match(/ [\w-]+="[^"]*"/g)!
+        .sort()
+        .join(''),
+    ),
+  );
+
 describe('a text that grows on the page', () => {
   it('comes to the same whatever pieces it comes in, by chance', () => {
     for (const seed of SEEDS) {
       const random = randomFrom(seed);
-      const text = textByChance(random);
+      const text = (seed % 2 ? textByChance : textWithNotes)(random);
       let soFar = '';
       for (const piece of piecesOf(random, text)) show((soFar += piece), TOOLS);
       show(text, { ...TOOLS, streaming: false });
-      const grown = place.innerHTML;
+      const grown = page();
       act(() => root.render(<Markdown key="new" text={text} {...TOOLS} />));
-      expect(grown, `seed ${seed}`).toBe(place.innerHTML);
+      expect(grown, `seed ${seed}`).toBe(page());
     }
   });
 

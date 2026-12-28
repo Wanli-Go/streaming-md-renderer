@@ -1,3 +1,4 @@
+import { abilityOf } from '../marks.ts';
 import { run } from '../spans.ts';
 
 /** `*`, `_` or `~` that stand together, and what they can do. */
@@ -10,22 +11,10 @@ interface Marks {
   canClose: boolean;
 }
 
-const isSpace = (char: string): boolean => /^\s?$/.test(char);
-const isPunctuation = (char: string): boolean => /[\p{P}\p{S}]/u.test(char);
-
-/** What the marks at `at` can do goes by what stands on both sides of them (the "flanking" rules of CommonMark). */
 function marksAt(text: string, at: number): Marks {
   const char = text[at]!;
   const length = run(text, at);
-  const before = text[at - 1] ?? '';
-  const after = text[at + length] ?? '';
-  const isLeft = !isSpace(after) && (!isPunctuation(after) || isSpace(before) || isPunctuation(before));
-  const isRight = !isSpace(before) && (!isPunctuation(before) || isSpace(after) || isPunctuation(after));
-  // (In snake_case the `_` is a letter like any other.)
-  const isWord = char === '_';
-  const canOpen = isLeft && (!isWord || !isRight || isPunctuation(before));
-  const canClose = isRight && (!isWord || !isLeft || isPunctuation(after));
-  return { char, length, left: length, canOpen, canClose };
+  return { char, length, left: length, ...abilityOf(char, length, text[at - 1] ?? '', text[at + length] ?? '') };
 }
 
 /** Whether they belong together. (The rule of three: in `**a*b**` the last two do not close the one in the middle.) */

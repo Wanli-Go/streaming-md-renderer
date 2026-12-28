@@ -1,16 +1,15 @@
+import { readLines } from './lines.ts';
+
 /**
- * `[label]: address` may stand anywhere, and gives an address to every `[text][label]` of the text. So a piece that is
+ * `[label]: address` may stand anywhere, and gives an address to every `[text][label]` of the text. So a block that is
  * read alone has to be told the definitions that it uses.
  */
-const DEFINITION = /^ {0,3}\[([^\]\n]+)\]:[ \t]*\S.*$/gm;
-const LABEL = /\[([^[\]\n]+)\]/g;
-/** Footnotes are numbered through the whole text, and stand together at its end. */
-const FOOTNOTE = /^(?: {0,3}|[ \t>]*)\[\^[^\]\s]+\]:/m;
-
-const isCode = (block: string): boolean => /^ {0,3}(```|~~~)/.test(block);
+const DEFINITION = /^\[((?:\\.|[^[\]\\])+)\]:\s*\S/;
+/** Where a label may be used. */
+const LABEL = /\[((?:\\.|[^[\]\\])+)\]/g;
 
 export interface Definitions {
-  /** The blocks cannot be read one by one. */
+  /** There are footnotes. They are numbered through the whole text and stand at its end, so it cannot be cut. */
   isWhole: boolean;
   /** What to put before a block, so that its links are known. */
   for: (block: string) => string;
@@ -18,22 +17,35 @@ export interface Definitions {
 
 const NONE: Definitions = { isWhole: false, for: () => '' };
 
+/** Labels that differ only in white space, or in large and small letters, are the same. */
+const nameOf = (label: string): string => label.trim().replace(/\s+/g, ' ').toLowerCase();
+
 export function definitionsIn(blocks: readonly string[]): Definitions {
   const known = new Map<string, { block: string; line: string }>();
   for (const block of blocks) {
-    if (!block.includes(']:') || isCode(block)) continue;
-    if (FOOTNOTE.test(block)) return { ...NONE, isWhole: true };
-    for (const [line, label] of block.matchAll(DEFINITION)) {
-      const key = label!.toLowerCase();
-      if (!known.has(key)) known.set(key, { block, line });
+    for (const line of block.includes(']:') ? definitionLines(block) : []) {
+      const label = DEFINITION.exec(line)![1]!;
+      if (label.startsWith('^')) return { ...NONE, isWhole: true };
+      if (!known.has(nameOf(label))) known.set(nameOf(label), { block, line });
     }
   }
   if (!known.size) return NONE;
   const used = (block: string): string => {
-    if (!block.includes('[') || isCode(block)) return '';
-    const labels = new Set(Array.from(block.matchAll(LABEL), ([, label]) => label!.toLowerCase()));
+    const labels = new Set(Array.from(block.matchAll(LABEL), ([, label]) => nameOf(label!)));
     const lines = [...labels].flatMap((label) => known.get(label) ?? []).filter((it) => it.block !== block);
     return lines.length ? `${lines.map(({ line }) => line).join('\n')}\n\n` : '';
   };
   return { isWhole: false, for: used };
+}
+
+/** (In the middle of a paragraph, `[label]:` is only words. But one definition may follow another.) */
+function definitionLines(block: string): string[] {
+  const found: string[] = [];
+  let isAfterOne = false;
+  for (const { kind, words, to, goesOn } of readLines(block).lines) {
+    const line = block.slice(words, to);
+    isAfterOne = kind === 'text' && (!goesOn || isAfterOne) && DEFINITION.test(line);
+    if (isAfterOne) found.push(line);
+  }
+  return found;
 }

@@ -1,5 +1,13 @@
 # Changes
 
+## 0.3.1
+
+- Marks work beside Chinese, Japanese and Korean: `**重点：**说明` is bold. For texts without such characters nothing changes.
+- `<br>` breaks a line, also in the cell of a table. All other HTML is still shown as text, and what stands between its tags is always read as Markdown.
+- While a text is written, `[the docs][a]` is left alone when the address of `a` is known already.
+- An address that is explained in a list or a quote is known in the rest of the text, too.
+- A page on which one can see how it works, a guide, and examples.
+
 ## 0.3.0
 
 Written anew. 0.2 looked at each piece of a text as it came, and what it showed depended on where the pieces were cut: the same answer came out well from one model server, and without its headings from another. Now only the whole text so far counts.

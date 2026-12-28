@@ -1,6 +1,7 @@
+import type { Nodes } from 'mdast';
 import { describe, expect, it } from 'vitest';
 import { cutBlocks, prepare } from '../src/core/index.ts';
-import { randomFrom, SEEDS, textByChance } from './chance.ts';
+import { randomFrom, SEEDS, textByChance, textWithNotes } from './chance.ts';
 import { parse, shapeOf } from './reading.ts';
 
 describe('cutting a text into blocks', () => {
@@ -40,6 +41,12 @@ describe('cutting a text into blocks', () => {
     expect(second!.markdown).toBe('[b]: https://example.org/b\n\nAnd [B].\n\n');
   });
 
+  it('knows a label by its name, however it is written, and not in the middle of a paragraph', () => {
+    const [use] = prepare('[a][The  Docs]\n\n[one]: https://example.org/1\n[the docs]: https://example.org/2');
+    expect(use!.markdown).toBe('[the docs]: https://example.org/2\n\n[a][The  Docs]\n\n');
+    expect(prepare('[a]\n\nwords\n[a]: https://example.org')[0]!.changes).toEqual([]);
+  });
+
   it('keeps a text with footnotes whole, as they are numbered through it', () => {
     const text = 'A claim.[^1]\n\nMore.\n\n[^1]: The source.\n';
     expect(prepare(text)).toHaveLength(1);
@@ -48,12 +55,16 @@ describe('cutting a text into blocks', () => {
 
   it('reads the blocks one by one as the parser reads the whole, by chance', () => {
     for (const seed of SEEDS) {
-      const text = textByChance(randomFrom(seed));
-      const blocks = prepare(text, { math: true });
-      expect(blocks.map(({ source }) => source).join(''), `seed ${seed}`).toBe(text);
-      const alone = blocks.flatMap(({ markdown }) => shapeOf(parse(markdown)));
-      const whole = shapeOf(parse(blocks.map(({ markdown }) => markdown).join('')));
-      expect(alone, `seed ${seed}`).toEqual(whole);
+      for (const text of [textByChance(randomFrom(seed)), textWithNotes(randomFrom(seed))]) {
+        const blocks = prepare(text, { math: true });
+        expect(blocks.map(({ source }) => source).join(''), `seed ${seed}`).toBe(text);
+        const alone = blocks.flatMap(({ markdown }) => shapeOf(parse(markdown)));
+        const whole = shapeOf(parse(blocks.map(({ markdown }) => markdown).join('')));
+        expect(alone.filter(isSeen), `seed ${seed}`).toEqual(whole.filter(isSeen));
+      }
     }
   });
 });
+
+/** (What says where a link leads is not seen, and a block may have been told it once more.) */
+const isSeen = (node: Nodes): boolean => node.type !== 'definition';

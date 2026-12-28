@@ -1,9 +1,9 @@
 /**
- * What in a stretch of words is not to be read as Markdown: code, formulas, addresses, and characters behind a
- * backslash. A `*` means nothing in there.
+ * What in a stretch of words is not to be read as Markdown: code, formulas, addresses, tags of HTML, and characters
+ * behind a backslash. A `*` means nothing in there.
  */
 export interface Span {
-  kind: 'code' | 'math' | 'escaped' | 'address';
+  kind: 'code' | 'math' | 'escaped' | 'address' | 'tag';
   from: number;
   to: number;
 }
@@ -15,7 +15,13 @@ export interface Spans {
 }
 
 const AUTOLINK = /<[a-z][a-z0-9+.-]{1,31}:[^\s<>]*>/iy;
+const TAG = /<\/?[a-z][a-z0-9-]*(?:\s[^<>]*)?\/?>/iy;
 const ESCAPABLE = /[!-/:-@[-`{-~]/;
+
+function found(pattern: RegExp, text: string, at: number): string {
+  pattern.lastIndex = at;
+  return pattern.exec(text)?.[0] ?? '';
+}
 
 export function spansIn(text: string, hasMath: boolean): Spans {
   const spans: Span[] = [];
@@ -41,10 +47,10 @@ export function spansIn(text: string, hasMath: boolean): Spans {
       if (end !== -1) kind = 'math';
       to = end === -1 ? i + run(text, i) : end;
     } else if (char === '<') {
-      AUTOLINK.lastIndex = i;
-      const link = AUTOLINK.exec(text)?.[0];
-      if (link) kind = 'address';
-      to = i + (link?.length ?? 1);
+      const link = found(AUTOLINK, text, i);
+      const tag = link || found(TAG, text, i);
+      kind = link ? 'address' : tag ? 'tag' : undefined;
+      to = i + (tag.length || 1);
     } else if (char === '[') {
       brackets++;
     } else if (char === ']' && brackets) {

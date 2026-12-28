@@ -16,7 +16,7 @@ export function randomFrom(seed: number): Random {
   };
 }
 
-const pick = <T>(random: Random, of: readonly T[]): T => of[Math.floor(random() * of.length)]!;
+export const pick = <T>(random: Random, of: readonly T[]): T => of[Math.floor(random() * of.length)]!;
 const some = (random: Random, least: number, most: number, make: () => string, between = ' '): string =>
   Array.from({ length: least + Math.floor(random() * (most - least + 1)) }, make).join(between);
 
@@ -37,6 +37,18 @@ const CODE = [
 
 const words = (random: Random, most = 5) => some(random, 1, most, () => pick(random, WORDS));
 
+/** Marks right beside Chinese, with its signs and without spaces, tags of HTML, and line breaks by `<br>`. */
+const TIGHT = [
+  '说明**重点：**然后',
+  '**“引用”**说',
+  '他说**“你好”**，然后',
+  '**（注）**后面',
+  '见*重点。*后',
+  '~~旧的：~~新的',
+  '**重点：**`code`。',
+];
+const HTML = ['one<br>two', 'a<br/>**b**', '<BR />', 'a <b>c</b> *d*', '<i class="x_y_z">it</i>', '</div>'];
+
 /** Words with something in them, which may have something in it, too. */
 function inline(random: Random, depth = 0): string {
   const inner = () => (depth < 2 ? inline(random, depth + 1) : words(random, 2));
@@ -53,6 +65,7 @@ function inline(random: Random, depth = 0): string {
       return depth
         ? words(random)
         : `[${pick(random, ['the docs', '`push`', '**bold** link'])}](https://example.org/${pick(random, ['a', 'a_b_c', 'w/X_(y)', 'q?a=1&b=2'])})`;
+    if (kind < 0.93) return depth ? words(random) : pick(random, random() < 0.6 ? TIGHT : HTML);
     if (kind < 0.94) return pick(random, ['$5', '$1,200.50', '5 * 3 * 2', '~5 km', '1 < 2']);
     if (kind < 0.98) return pick(random, ['\\(\\pi r^2\\)', '$x_1^2$', '$a$', '\\(a * b\\)']);
     return depth ? words(random) : `![a cat](https://example.org/cat_1.png)`;
@@ -92,7 +105,7 @@ function list(random: Random, depth = 0): string {
 const paragraph = (random: Random): string => some(random, 1, 3, () => inline(random), pick(random, [' ', '\n']));
 
 function table(random: Random): string {
-  const cell = () => pick(random, ['1', '**two**', '`a`', 'x y', '$5', '数据', '*it*', '']);
+  const cell = () => pick(random, ['1', 'a<br>b', '**重点：**好', '**two**', '`a`', 'x y', '$5', '数据', '*it*', '']);
   const width = 2 + Math.floor(random() * 2);
   const row = (make: () => string) => `| ${Array.from({ length: width }, make).join(' | ')} |`;
   const lead = random() < 0.3 ? 'So it is:\n' : '';
@@ -117,10 +130,35 @@ function block(random: Random): string {
       'So $$\na\n= b\n$$',
       '$$ a\n# b $$\nand on',
     ]);
+  if (kind < 0.98) return pick(random, ['<br>\nnext **line**', '<div align="center">\n**in it**\n</div>']);
   return '---';
 }
 
+/** Links by a label, and footnotes, with what explains them. */
+const LABELS = {
+  uses: ['See [the docs][a], and [B] too.', '- by **[label][b c]**', 'A claim.[^1]', '*So*[^note] it is.'],
+  links: ['[a]: https://example.org/a_b_c', '[b]: <https://example.org/b> "B"\n[B  C]: https://example.org/c'],
+  notes: ['[^1]: The *source*.', '[^note]: One.\n\n    More of it.'],
+};
+
 export const textByChance = (random: Random): string => some(random, 1, 6, () => block(random), '\n\n');
+
+/** What explains all labels but those of footnotes. */
+export const LINKS = `${LABELS.links.join('\n\n')}\n\n`;
+
+/** The same with links by a label. */
+export const textWithLabels = (random: Random): string =>
+  some(random, 2, 6, () => (random() < 0.5 ? pick(random, LABELS.uses.slice(0, 2)) : block(random)), '\n\n');
+
+/** The same with footnotes as well, and with what explains them all anywhere, or nowhere. */
+export function textWithNotes(random: Random): string {
+  const part = () => {
+    const kind = random();
+    if (kind < 0.4) return pick(random, LABELS.uses);
+    return kind < 0.6 ? pick(random, [...LABELS.links, ...LABELS.notes]) : block(random);
+  };
+  return some(random, 2, 7, part, '\n\n');
+}
 
 /** The text in pieces by chance. */
 export function piecesOf(random: Random, text: string): string[] {

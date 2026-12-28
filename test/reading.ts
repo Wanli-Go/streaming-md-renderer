@@ -1,18 +1,17 @@
 /** Reads Markdown with the parser that the components use, to see what a reader would see. */
-import type { Nodes, Root } from 'mdast';
-import remarkGfm from 'remark-gfm';
+import type { Nodes, Root, RootContent } from 'mdast';
 import remarkMath from 'remark-math';
 import remarkParse from 'remark-parse';
 import { unified } from 'unified';
 import { prepare } from '../src/core/index.ts';
-import remarkTilde from '../src/react/tilde.ts';
+import { SYNTAX } from '../src/react/syntax.ts';
 
-const parser = unified().use(remarkParse).use(remarkGfm).use(remarkTilde).use(remarkMath);
+const parser = unified().use(remarkParse).use(SYNTAX).use(remarkMath);
 
-export const parse = (markdown: string): Root => parser.parse(markdown);
+export const parse = (markdown: string): Root => parser.runSync(parser.parse(markdown)) as Root;
 
 /** What a tree says, without where that stood. */
-export const shapeOf = (tree: Root): unknown[] =>
+export const shapeOf = (tree: Root): RootContent[] =>
   JSON.parse(JSON.stringify(tree.children, (key, value: unknown) => (key === 'position' ? undefined : value)));
 
 /** The words that are seen, with one sign for each formula, picture and line, and for code, if that is asked for. */

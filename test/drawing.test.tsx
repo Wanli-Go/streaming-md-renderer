@@ -53,6 +53,14 @@ describe('a text that is complete', () => {
     expect(drawn('$\\href{javascript:alert(1)}{x}$', { math: Katex })).not.toContain('href="javascript');
   });
 
+  it('breaks a line at <br>, and shows all other HTML as it is written', () => {
+    expect(drawn('one<br>two<BR/>**three**<br />')).toMatch(/<p>one<br\/>\s*two<br\/>\s*<strong>three<\/strong><br\/>/);
+    expect(drawn('| a |\n|---|\n| one<br>two |')).toMatch(/<td>one<br\/>\s*two<\/td>/);
+    expect(drawn('<br>\nnext **line**')).toContain('<strong>line</strong>');
+    expect(drawn('<div>\n**in it**\n</div>')).toMatch(/<p>&lt;div&gt;\n<strong>in it<\/strong>\n&lt;\/div&gt;<\/p>/);
+    expect(drawn('`<br>`')).toContain('<code>&lt;br&gt;</code>');
+  });
+
   it('strikes with a single tilde only between white space', () => {
     for (const text of [
       '~5 km (~3 miles)',

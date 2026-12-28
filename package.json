@@ -1,6 +1,6 @@
 {
   "name": "streaming-md-renderer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Shows a language model's Markdown while it is still being written: a core without dependencies that makes a half-finished text fit to be shown, and React components on top of it.",
   "keywords": [
     "markdown",
@@ -51,6 +51,7 @@
     "prepublishOnly": "npm run check"
   },
   "dependencies": {
+    "micromark-core-commonmark": "^2.0.3",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
@@ -82,6 +83,7 @@
     "@types/react-dom": "^19.3.0",
     "happy-dom": "^20.0.0",
     "katex": "^0.16.0",
+    "micromark-util-types": "^2.0.3",
     "prettier": "^3.10.3",
     "prismjs": "^1.30.0",
     "react": "^19.3.1",
