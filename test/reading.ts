@@ -26,8 +26,8 @@ export function seenIn(node: Nodes, code?: string): string {
   return node.children.map((it) => seenIn(it, code)).join(isLines ? '\n' : '');
 }
 
-/** What is seen of a text that is still being written. */
-export const seenSoFar = (text: string): string =>
-  prepare(text, { streaming: true, math: true })
+/** What is seen of a text that is still being written, or of one that is complete. */
+export const seenSoFar = (text: string, streaming = true): string =>
+  prepare(text, { streaming, math: true })
     .map(({ markdown }) => seenIn(parse(markdown)))
     .join('\n');

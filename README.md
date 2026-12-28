@@ -14,6 +14,10 @@ A model sends its answer a few characters at a time, and most of the time what h
 
 The rule behind it: **what is shown of a text is always a beginning of what will be shown in the end.** No mark appears and then turns into something else, and nothing that a reader has seen goes away again. The tests check this for every beginning of texts made by chance. ([Where it does not hold](#what-it-cannot-do).)
 
+**[Try it](https://wanli-go.github.io/streaming-md-renderer/)**: stop a text of your own at any character, and see what was done to it, and why.
+
+![A text that has been stopped in the head of a table. A parser alone shows its bars, this library nothing yet, and below stands why.](https://raw.githubusercontent.com/Wanli-Go/streaming-md-renderer/main/docs/page.png)
+
 There are two parts, and you can use the first one alone:
 
 - **The core** is one function, `prepare(text, options)`. It has no dependencies and knows nothing of React or a browser. It cuts the text into blocks and makes each of them fit for any Markdown parser. 5 KB gzipped.
@@ -98,7 +102,7 @@ To change something, set a custom property on any element around the text:
 }
 ```
 
-They are all listed at the top of [`styles.css`](src/styles.css). It needs browsers from May 2024 or later (`light-dark()`).
+They are all listed at the top of [`styles.css`](https://github.com/Wanli-Go/streaming-md-renderer/blob/main/src/styles.css). It needs browsers from May 2024 or later (`light-dark()`).
 
 ## Without React
 
@@ -120,6 +124,8 @@ element.innerHTML = prepare(text, { streaming: true })
   .map(({ markdown }) => md.render(markdown))
   .join('');
 ```
+
+That draws all of it with every piece. [An example](https://github.com/Wanli-Go/streaming-md-renderer/blob/main/examples/plain.ts) shows how to draw only what has changed.
 
 - **`streaming`**: more is to come, so the end of the text is made fit to be shown.
 - **`math`**: formulas are written the way parsers expect them, `$x$` and `$$x$$`, and a dollar that is money gets a backslash.
@@ -153,19 +159,24 @@ Take this one if you want a small core for a parser that you already have, a loo
 ## What it cannot do
 
 - `[the docs][1]` shows its brackets until the address `[1]: https://…` has come, and that is often the end of the text. Until then nobody can know that it is a link. It is the same with a footnote, `[^1]`.
+- A mark that is never closed, as in `a *b`, is taken for an open one until its paragraph is complete. Then it is shown again.
 - One `~` may mean "about" or begin struck words. It is shown as it is until a second one ends them.
 - A selection stays where it is in blocks that are complete. In the paragraph that is being written it can be lost at the moment when that is finished.
+- With a parser of your own, `**重点：**说明` is what that parser makes of it, and by CommonMark it is not bold. markdown-it has [a plugin](https://github.com/tats-u/markdown-cjk-friendly) for that.
 - Every update goes through the whole text to find the blocks. That is quick (below a millisecond for 50 KB on a computer of 2026), but it does grow with the text.
 
-## Working on it
+## How it works, and working on it
+
+[How it works](https://github.com/Wanli-Go/streaming-md-renderer/blob/main/docs/HOW-IT-WORKS.md) goes through the ideas in the order in which you would need them to write such a thing yourself. [The examples](https://github.com/Wanli-Go/streaming-md-renderer/tree/main/examples) run: an answer in a terminal, on a page without a framework, and in a small chat with React.
 
 ```sh
 npm install
+npm run check        # types, form, build, tests, and the page
 npm test             # SEED=1 TEXTS=1000 npm test: more texts by chance
-npm run check        # types, form, tests, build
+npm run page         # builds the page for trying it into site/
 ```
 
-`src/core` is the core, one idea in each file. Good places to begin are `prepare.ts`, which puts it all together, and `repair/index.ts`, which has the rules for the end of a text. `src/react` has the components, `src/prism` and `src/katex` what can be handed to them.
+`src/core` is the core, one idea in each file. `src/react` has the components, `src/prism` and `src/katex` what can be handed to them, and `page` the page. See also [CONTRIBUTING.md](https://github.com/Wanli-Go/streaming-md-renderer/blob/main/CONTRIBUTING.md).
 
 ## License
 

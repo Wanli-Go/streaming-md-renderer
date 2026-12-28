@@ -43,11 +43,12 @@
   },
   "scripts": {
     "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/styles.css dist/",
+    "page": "node page/build.mjs",
     "types": "tsc",
     "form": "prettier --check .",
     "format": "prettier --write .",
     "test": "vitest run",
-    "check": "npm run types && npm run form && npm test && npm run build",
+    "check": "npm run types && npm run form && npm run build && npm test && npm run page",
     "prepublishOnly": "npm run check"
   },
   "dependencies": {
@@ -76,13 +77,16 @@
   },
   "devDependencies": {
     "@types/hast": "^3.0.5",
+    "@types/markdown-it": "^14.2.0",
     "@types/mdast": "^4.0.4",
     "@types/node": "^22.0.0",
     "@types/prismjs": "^1.26.6",
     "@types/react": "^19.1.2",
     "@types/react-dom": "^19.3.0",
+    "esbuild": "^0.25.12",
     "happy-dom": "^20.0.0",
     "katex": "^0.16.0",
+    "markdown-it": "^15.2.2",
     "micromark-util-types": "^2.0.3",
     "prettier": "^3.10.3",
     "prismjs": "^1.30.0",

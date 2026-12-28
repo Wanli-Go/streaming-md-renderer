@@ -12,7 +12,12 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "rewriteRelativeImportExtensions": true,
-    "noEmit": true
+    "noEmit": true,
+    "noUncheckedSideEffectImports": false,
+    "paths": {
+      "streaming-md-renderer": ["./src/core/index.ts"],
+      "streaming-md-renderer/*": ["./src/*/index.ts"]
+    }
   },
-  "include": ["src", "test"]
+  "include": ["src", "test", "page", "examples"]
 }

@@ -1,0 +1,480 @@
+@import 'katex/dist/katex.min.css';
+@import '../../src/styles.css';
+
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#ffffff, #15171a);
+  --panel: light-dark(#f6f7f8, #1c1f23);
+  --ink: light-dark(#1b1d21, #e4e6e9);
+  --quiet: light-dark(#5b6169, #9ba1a9);
+  --faint: light-dark(#878d95, #767d86);
+  --line: light-dark(#dcdfe3, #30343a);
+  --accent: light-dark(#1f5fbf, #7fb0f5);
+  --cut: light-dark(#b42318, #ff9a8f);
+  --cut-ground: light-dark(#fdeceb, #3a1f1d);
+  --put: light-dark(#17683c, #7fd1a0);
+  --put-ground: light-dark(#e6f4eb, #17301f);
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --smd-fg: var(--ink);
+  --smd-link: var(--accent);
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    16px/1.6 system-ui,
+    'PingFang SC',
+    sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 56px 24px 96px;
+}
+h1 {
+  margin: 0 0 20px;
+  font-size: 2rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+main > section > h2 {
+  margin: 0 0 12px;
+  font-size: 1.35rem;
+  font-weight: 600;
+}
+main > section {
+  margin-top: 88px;
+}
+h3 {
+  margin: 0 0 8px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--quiet);
+}
+header p,
+main > section > p {
+  max-width: 44rem;
+  margin: 0 0 14px;
+}
+main a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+main p code {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+.quiet {
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+/* ── What can be pressed ─────────────────────────────────────────────────── */
+
+button,
+select {
+  height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+button:hover:not(:disabled, [aria-pressed='true'], .main),
+select:hover {
+  border-color: var(--faint);
+}
+button:disabled {
+  color: var(--faint);
+  cursor: default;
+}
+button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+button.main {
+  min-width: 88px;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--ground);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pair {
+  display: flex;
+  gap: 8px;
+}
+.row label {
+  font-size: 0.875rem;
+}
+
+/* ── The bench ───────────────────────────────────────────────────────────── */
+
+.bench {
+  margin-top: 36px;
+}
+.source {
+  height: 204px;
+  margin-top: 10px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.source:focus-within {
+  border-color: var(--accent);
+}
+.source-text {
+  position: relative;
+  min-height: 100%;
+}
+.source pre,
+.source textarea {
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  font: 13.5px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.source textarea {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  outline: none;
+  resize: none;
+  background: none;
+  color: transparent;
+  caret-color: var(--ink);
+}
+.source textarea::selection {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+.source-rest {
+  color: var(--faint);
+}
+.source-end {
+  outline: 1px solid var(--accent);
+}
+
+.strip {
+  margin-top: 16px;
+}
+.lane {
+  margin-bottom: 8px;
+  /* (The middle of the slider's knob does not come nearer to the ends than this.) */
+  padding: 0 8px;
+}
+.lane p {
+  margin: 0 0 3px;
+  color: var(--quiet);
+  font-size: 0.8rem;
+}
+.lane output {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.lane svg {
+  display: block;
+  width: 100%;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--panel);
+  outline: 1px solid var(--line);
+}
+.lane path {
+  fill: var(--cut);
+}
+input[type='range'] {
+  display: block;
+  width: 100%;
+  height: 24px;
+  margin: 0 0 8px;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+input[type='range']::-webkit-slider-runnable-track {
+  height: 2px;
+  background: var(--line);
+}
+input[type='range']::-moz-range-track {
+  height: 2px;
+  background: var(--line);
+}
+input[type='range']::-webkit-slider-thumb {
+  width: 16px;
+  height: 16px;
+  margin-top: -7px;
+  appearance: none;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+input[type='range']::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.away {
+  /* (It keeps its room, so nothing moves when it comes.) */
+  visibility: hidden;
+}
+.controls output {
+  min-width: 11em;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.panes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 20px;
+}
+.pane {
+  min-width: 0;
+}
+.pane > div {
+  height: 320px;
+  overflow: auto;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.changes {
+  height: 224px;
+  overflow: auto;
+  margin-top: 20px;
+}
+.changes ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.changes li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+}
+.changes code {
+  font: 13px/1.6 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.changes del {
+  background: var(--cut-ground);
+  color: var(--cut);
+}
+.changes ins {
+  background: var(--put-ground);
+  color: var(--put);
+  text-underline-offset: 3px;
+}
+
+.wrong {
+  color: var(--cut);
+}
+.dare {
+  max-width: 44rem;
+  margin: 28px 0 0;
+}
+
+/* ── Pieces, cost, once ──────────────────────────────────────────────────── */
+
+.short .pane > div {
+  height: 330px;
+}
+.once .pane > div {
+  height: 130px;
+}
+.once .smd-root {
+  --smd-fade-duration: 0.8s;
+}
+main p.quiet {
+  margin: 0;
+}
+section > .row {
+  margin-top: 20px;
+}
+.cuts,
+.install {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  font: 13.5px/1.9 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cuts {
+  /* (Its height stays, however it is cut.) */
+  height: 300px;
+  overflow: auto;
+}
+.cuts span {
+  padding: 2px 0;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.cuts span:nth-child(even) {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.install {
+  display: inline-block;
+  user-select: all;
+}
+
+.even {
+  gap: 40px;
+}
+.even > div {
+  min-width: 0;
+}
+.blocks {
+  height: 396px;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+.blocks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 6px;
+  padding: 7px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--quiet);
+  font-size: 0.8rem;
+}
+.blocks code {
+  overflow: hidden;
+  font: 12.5px/1.6 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.blocks span {
+  flex: none;
+}
+.blocks .open {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.chart {
+  margin: 0;
+}
+.chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.chart text {
+  fill: var(--quiet);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.chart line {
+  stroke: var(--line);
+}
+.chart .frame {
+  stroke: var(--faint);
+  stroke-dasharray: 4 4;
+}
+.chart .chosen {
+  stroke: var(--faint);
+}
+.chart polyline {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.chart .all {
+  --mark: var(--cut);
+}
+.chart .last {
+  --mark: var(--accent);
+}
+.chart polyline {
+  stroke: var(--mark);
+}
+.chart circle {
+  fill: var(--mark);
+  stroke: var(--ground);
+  stroke-width: 2;
+}
+.chart figcaption {
+  margin-top: 10px;
+  min-height: 3.2em;
+  color: var(--quiet);
+  font-size: 0.85rem;
+}
+.chart details {
+  margin: 4px 0 14px;
+  color: var(--quiet);
+  font-size: 0.85rem;
+}
+.chart summary {
+  cursor: pointer;
+}
+.chart table {
+  margin-top: 8px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.chart th,
+.chart td {
+  padding: 3px 18px 3px 0;
+  text-align: right;
+  font-weight: 400;
+}
+
+@media (max-width: 760px) {
+  main {
+    padding: 32px 16px 64px;
+  }
+  .panes,
+  .changes li {
+    grid-template-columns: 1fr;
+  }
+  .changes li {
+    gap: 2px;
+  }
+  .pane > div {
+    height: 280px;
+  }
+  .blocks {
+    height: 270px;
+  }
+  .changes {
+    height: 300px;
+  }
+}
