@@ -1,52 +1,32 @@
-import { Lexer } from 'marked';
+import { LineReader } from './lines.ts';
 
 /**
- * Split markdown into top-level blocks (paragraphs, lists, fences, tables …).
+ * Cuts a text into pieces that a parser reads alone just as it would read them in the whole. While a text grows, only
+ * its last piece changes, so only that has to be parsed and drawn again.
  *
- * During streaming only the last block changes, so rendering each block as its
- * own memoised component turns an O(n²) re-render into O(last block). This is
- * the same technique the Vercel AI SDK documents for "memoized markdown".
- *
- * marked's lexer is used purely as a fast, CommonMark-aware block splitter; the
- * actual rendering is done by react-markdown (remark/rehype).
+ * A cut is made after a blank line, before a line that begins at the margin and cannot belong to anything before it.
+ * Where that is not certain there is no cut: a piece that is too large costs a little time, and one that is too small
+ * would be read wrongly. The pieces put together are the text.
  */
-export function splitBlocks(markdown: string): string[] {
-  if (!markdown) return [];
-  let tokens: { type: string; raw: string }[];
-  try {
-    tokens = Lexer.lex(markdown, { gfm: true });
-  } catch {
-    return [markdown];
-  }
-
+export function cutBlocks(text: string): string[] {
+  const reader = new LineReader();
   const blocks: string[] = [];
-  for (const token of tokens) {
-    if (token.type === 'space') {
-      // Blank lines belong to the previous block so raw text stays lossless.
-      if (blocks.length) blocks[blocks.length - 1] += token.raw;
-      continue;
+  let begin = 0;
+  let isAfterBlank = false;
+  let hasWords = false;
+  for (let from = 0; from < text.length;) {
+    const end = text.indexOf('\n', from);
+    const next = end === -1 ? text.length : end + 1;
+    const line = reader.read(text.slice(from, end === -1 ? next : end), from);
+    const isFree = !line.isBlank && !line.isInside && !line.isIndented && !line.isNextItem;
+    if (hasWords && isAfterBlank && isFree) {
+      blocks.push(text.slice(begin, from));
+      begin = from;
     }
-    blocks.push(token.raw);
+    isAfterBlank = line.isBlank;
+    hasWords ||= !isAfterBlank;
+    from = next;
   }
-  // References resolve across the whole document, so a document with link
-  // reference definitions or footnotes stays one block. marked drops reference
-  // definitions from the token stream but keeps footnote definitions as
-  // paragraphs, hence two checks.
-  const droppedDefinition = blocks.join('').length !== markdown.length && /^\s{0,3}\[[^\]]+\]:/m.test(markdown);
-  const footnote = tokens.some((t) => t.type !== 'code' && /^ {0,3}\[\^[^\]\s]+\]:/m.test(t.raw));
-  if (droppedDefinition || footnote) return [markdown];
+  if (begin < text.length) blocks.push(text.slice(begin));
   return blocks;
-}
-
-const FENCE_START = /^ {0,3}(`{3,}|~{3,})/;
-
-/** True when `block` is a fenced code block whose closing fence has not arrived. */
-export function isOpenFence(block: string): boolean {
-  const open = FENCE_START.exec(block);
-  if (!open) return false;
-  const marker = open[1];
-  const lines = block.replace(/\n+$/, '').split('\n');
-  if (lines.length < 2) return true;
-  const closing = new RegExp(`^ {0,3}${marker[0] === '`' ? '`' : '~'}{${marker.length},}\\s*$`);
-  return !closing.test(lines[lines.length - 1]);
 }

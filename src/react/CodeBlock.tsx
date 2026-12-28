@@ -1,96 +1,97 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { highlight, resolveLanguage } from './prism';
-import { segmentText } from './rehypeStreaming';
+'use client';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { wordsIn } from '../core/index.ts';
+import { ENGLISH, type Highlight, type Labels } from './config.ts';
 
 export interface CodeBlockProps {
-  /** Full code text received so far. */
+  /** All of the code that has come so far. */
   code: string;
-  /** Fence info string, e.g. "ts" or "python". */
-  language?: string;
-  /** True while the fence is still open: the last line is typed in live. */
-  streaming?: boolean;
-  /** Fade in newly arrived characters of the live line. */
-  animate?: boolean;
-  /** Show the streaming caret after the live line. */
-  caret?: boolean;
-  locale?: 'en' | 'zh';
-  onCopy?: (code: string) => void;
+  /** What stands behind the opening fence, as it was written: `ts`, `Python`, or nothing. */
+  language?: string | undefined;
+  /** Its end has not come yet. */
+  streaming?: boolean | undefined;
+  /** What comes fades in. */
+  animate?: boolean | undefined;
+  /** A caret stands at the end of code that is being written. */
+  caret?: boolean | undefined;
+  highlight?: Highlight | undefined;
+  labels?: Labels | undefined;
+  onCopy?: ((code: string) => void) | undefined;
 }
 
-const LABELS = {
-  en: { copy: 'Copy', copied: 'Copied' },
-  zh: { copy: '复制', copied: '已复制' },
-};
+const COPIED_FOR = 1600;
 
-export const CodeBlock: React.FC<CodeBlockProps> = ({
+/** A code block: its language, a button that copies it, and the code in its colours. */
+export function CodeBlock({
   code,
-  language,
+  language = '',
   streaming = false,
-  animate = true,
-  caret = true,
-  locale = 'en',
-  onCopy,
-}) => {
-  const lang = resolveLanguage(language);
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
-  // While streaming, only completed lines are highlighted; the live line is
-  // rendered as plain fading text and re-highlighted once its newline arrives.
-  const cut = streaming ? code.lastIndexOf('\n') : code.length;
-  const done = cut === -1 ? '' : code.slice(0, cut);
-  const tail = streaming ? code.slice(cut + 1) : '';
-  const html = useMemo(() => highlight(done, lang), [done, lang]);
-  // Keys include the line number so the first word of a new line mounts fresh
-  // (and fades in) instead of recycling the previous line's span.
-  const line = streaming ? code.split('\n').length : 0;
-
-  const copy = useCallback(() => {
-    navigator.clipboard?.writeText(code).then(
-      () => {
-        setCopied(true);
-        clearTimeout(timer.current);
-        timer.current = setTimeout(() => setCopied(false), 1600);
-        onCopy?.(code);
-      },
-      () => undefined,
-    );
-  }, [code, onCopy]);
-
-  const labels = LABELS[locale] ?? LABELS.en;
-  const langClass = `language-${lang || 'text'}`;
-
+  highlight,
+  labels = ENGLISH,
+  ...rest
+}: CodeBlockProps) {
+  // Lines that are complete are coloured. The one that is being written is not: with every character it could be read
+  // another way, and its colours would flicker.
+  const cut = streaming ? code.lastIndexOf('\n') + 1 : code.length;
+  const done = code.slice(0, cut);
+  const html = useMemo(() => highlight?.(done, language), [highlight, done, language]);
+  const name = `language-${language.toLowerCase() || 'text'}`;
   return (
     <div className="smd-cb" data-streaming={streaming || undefined}>
       <div className="smd-cb-header">
-        <span className="smd-cb-lang">{language?.trim() || 'text'}</span>
-        <button type="button" className="smd-cb-copy" onClick={copy} data-copied={copied || undefined}>
-          {copied ? labels.copied : labels.copy}
-        </button>
+        <span className="smd-cb-lang">{language || 'text'}</span>
+        <CopyButton code={code} labels={labels} onCopy={rest.onCopy} />
       </div>
-      <pre className={`smd-cb-pre ${langClass}`}>
-        <code
-          className={langClass}
-          dangerouslySetInnerHTML={{ __html: html + (streaming && cut !== -1 ? '\n' : '') }}
-        />
-        {streaming && (
-          <code className="smd-cb-tail">
-            {segmentText(tail).map((piece, i) =>
-              animate && piece.trim() ? (
-                <span key={`${line}-${i}`} className="smd-fade">
-                  {piece}
-                </span>
-              ) : (
-                <React.Fragment key={`${line}-${i}`}>{piece}</React.Fragment>
-              ),
-            )}
-            {caret && <i className="smd-caret smd-caret-code" aria-hidden="true" />}
-          </code>
+      <pre className={`smd-cb-pre ${name}`}>
+        {html === undefined ? (
+          <code className={name}>{done}</code>
+        ) : (
+          <code className={name} dangerouslySetInnerHTML={{ __html: html }} />
         )}
+        {streaming && <LiveLine text={code.slice(cut)} line={done.split('\n').length} {...rest} />}
       </pre>
     </div>
   );
-};
+}
 
-export default CodeBlock;
+type LiveLineProps = Pick<CodeBlockProps, 'animate' | 'caret'> & { text: string; line: number };
+
+/** (The keys have the number of the line, so that the words of the next one are new elements, and fade in.) */
+function LiveLine({ text, line, animate = true, caret = true }: LiveLineProps) {
+  return (
+    <code className="smd-cb-tail">
+      {wordsIn(text).map((word, i) =>
+        animate && word.trim() ? (
+          <span key={`${line}-${i}`} className="smd-fade">
+            {word}
+          </span>
+        ) : (
+          word
+        ),
+      )}
+      {caret && <i className="smd-caret smd-caret-code" aria-hidden="true" />}
+    </code>
+  );
+}
+
+function CopyButton({ code, labels, onCopy }: { code: string; labels: Labels; onCopy: CodeBlockProps['onCopy'] }) {
+  const [isCopied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+    } catch {
+      return; // (The browser does not allow it. The label says "copied" only when it is.)
+    }
+    setCopied(true);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setCopied(false), COPIED_FOR);
+    onCopy?.(code);
+  };
+  return (
+    <button type="button" className="smd-cb-copy" onClick={copy} data-copied={isCopied || undefined} aria-live="polite">
+      {isCopied ? labels.copied : labels.copy}
+    </button>
+  );
+}

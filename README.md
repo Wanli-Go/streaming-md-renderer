@@ -1,107 +1,162 @@
 # streaming-md-renderer
 
-**Version 0.3.0**
+Shows a language model's Markdown while it is still being written.
 
-Streaming-safe Markdown for LLM chat UIs, in React.
+A model sends its answer a few characters at a time, and most of the time what has come so far is not proper Markdown yet. If you give it to a Markdown parser as it is, readers see the marks before they see what the marks mean:
 
-Pass the text received so far on every update. The renderer parses the **whole** text with a real CommonMark/GFM parser, so the result never depends on how a provider happens to chunk its stream. Finished blocks are memoised, and only the trailing block re-renders. While streaming, that block also gets:
+| What has come so far         | A Markdown parser shows     | This library shows                       |
+| ---------------------------- | --------------------------- | ---------------------------------------- |
+| `Some **bol`                 | Some \*\*bol                | Some **bol**                             |
+| `See [the docs](https://exa` | See \[the docs](https://exa | See the docs                             |
+| `\| Name \| Value \|`        | \| Name \| Value \|         | nothing, until it is known to be a table |
+| `The area is \(\pi r`        | The area is (\pi r          | The area is                              |
+| `It costs $5 or $10`         | a formula, "5 or"           | It costs $5 or $10                       |
 
-- **tail repair** — half-received syntax (`**bol`, `[link](htt`, a lone `- `, a table header without its `|---|` row, an open `$$`) is closed or hidden instead of flashing raw markup;
-- **word fade-in** — newly arrived words (CJK per character) fade in; words already on screen never replay their animation;
-- **a streaming caret** at the end of the text;
-- **live code blocks** — completed lines are Prism-highlighted, the line being typed fades in character group by character group.
+The rule behind it: **what is shown of a text is always a beginning of what will be shown in the end.** No mark appears and then turns into something else, and nothing that a reader has seen goes away again. The tests check this for every beginning of texts made by chance.
 
-Also included: GFM tables, task lists, strikethrough (`~~text~~`; a single `~` strikes only between whitespace, so `~5 … ~7` and `3~5` stay text) and footnotes, KaTeX math (`$…$`, `$$…$$`, and the `\(…\)` / `\[…\]` forms LLMs like to emit), Prism highlighting for ~40 languages, copy buttons with feedback, a sticky code header, and safe-by-default rendering (no raw HTML).
+There are two parts, and you can use the first one alone:
 
-## Quick start
+- **The core** is one function, `prepare(text, options)`. It has no dependencies and knows nothing of React or a browser. It cuts the text into blocks and makes each of them fit for any Markdown parser. 5 KB gzipped.
+- **React components** on top of it, drawn by [react-markdown](https://github.com/remarkjs/react-markdown): words fade in, blocks that are complete are not drawn again, code has a copy button.
+
+## With React
+
+```sh
+npm install streaming-md-renderer
+```
 
 ```tsx
-import { StreamingMarkdown } from 'streaming-md-renderer';
+import { StreamingMarkdown } from 'streaming-md-renderer/react';
+import 'streaming-md-renderer/styles.css';
 
-function AssistantMessage({ text, done }: { text: string; done: boolean }) {
-  return <StreamingMarkdown text={text} streaming={!done} />;
+function Answer({ text, isWriting }: { text: string; isWriting: boolean }) {
+  return <StreamingMarkdown text={text} streaming={isWriting} />;
 }
 ```
 
-For finished content (history, notes):
+`text` is the whole text so far, not only the new piece. It makes no difference in which pieces it came. For a text that is complete there is `<Markdown text={text} />`, which is the same without `streaming`.
+
+### Code in colours, and formulas
+
+Neither is loaded unless you ask for it, because both are large. Install what you need (`npm install prismjs katex`), and hand it in:
 
 ```tsx
-import { Markdown } from 'streaming-md-renderer';
+import { StreamingMarkdown } from 'streaming-md-renderer/react';
+import { highlight } from 'streaming-md-renderer/prism'; // about forty languages
+import { Katex } from 'streaming-md-renderer/katex';
+import 'streaming-md-renderer/styles.css';
+import 'katex/dist/katex.min.css';
 
-<Markdown text={note} />;
+<StreamingMarkdown text={text} streaming={isWriting} highlight={highlight} math={Katex} />;
 ```
 
-For Markdown shown as it was typed — a user's own message, say — every character kept, the syntax included, and styled by what it is (headings, bold, italic, struck text, code highlighted in its language, a table's header): `MarkdownSource`. It reads the text as the renderer does, so what it styles is what would render: `2 * 3 * 4`, `snake_case` and a lone `$5` stay plain.
-
-```tsx
-import { MarkdownSource } from 'streaming-md-renderer';
-
-<MarkdownSource text={question} className="my-size" />;
-```
+Both can be replaced by your own. `highlight` is a function, `(code, language) => html | undefined`. `math` is a component that is given `tex` and `isBlock`. With `math`, formulas may be written as `$x$`, `$$x$$`, `\(x\)` or `\[x\]`, and prices such as `$5` stay prices. Without it, a dollar is just a dollar.
 
 ### Props
 
-| prop | type | default | |
-|---|---|---|---|
-| `text` | `string` | — | Accumulated Markdown (not a delta). |
-| `streaming` | `boolean` | `false` | More text is still arriving: enables tail repair, fade-in and caret. |
-| `animate` | `boolean` | `true` | Fade in new words. Pass `false` for reduced motion (also honoured via `prefers-reduced-motion`). |
-| `caret` | `boolean` | `streaming` | Show the streaming caret. |
-| `locale` | `'en' \| 'zh'` | `'en'` | Code block button labels. |
-| `className` | `string` | | Added to the `.smd-root` element. Font size is inherited, so a size class here sets the text size. |
-| `onCopyCode` | `(code) => void` | | Called after a code block was copied. |
+|                                  |                                           |                                                                                                              |
+| -------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `text`                           | `string`                                  | The Markdown: all of it, every time.                                                                         |
+| `streaming`                      | `boolean`                                 | More is still to come.                                                                                       |
+| `animate`                        | `boolean`                                 | New words fade in. On by default; never for readers whose system asks for less motion.                       |
+| `caret`                          | `boolean`                                 | A dot stands at the end while more is to come. On by default.                                                |
+| `highlight`                      | `(code, language) => string \| undefined` | Makes the HTML of code in its colours. It is put into the page as it is, so it has to escape the code.       |
+| `math`                           | component                                 | Draws formulas.                                                                                              |
+| `codeBlock`                      | component                                 | Takes the place of the code block. It is given `code`, `language`, `streaming` and so on (`CodeBlockProps`). |
+| `components`                     | `{ a, img, h1, … }`                       | Your own components for other elements, as in react-markdown.                                                |
+| `urlTransform`                   | `(url, key, node) => string`              | What becomes of each address, as in react-markdown. By default, unsafe ones are removed.                     |
+| `remarkPlugins`, `rehypePlugins` |                                           | More plugins, as in react-markdown.                                                                          |
+| `labels`                         | `{ copy, copied }`                        | What the button of a code block says. English by default.                                                    |
+| `onCopyCode`                     | `(code) => void`                          | Code was copied with that button.                                                                            |
+| `className`                      | `string`                                  | Added to the element around the text.                                                                        |
 
-### Theming
+Define components and plugins outside of your own component. If they are new objects every time, everything is drawn again with every word.
 
-Everything is scoped under `.smd-root`. Override any of these custom properties on `.smd-root` or an ancestor:
+### What somebody has typed
 
-`--smd-fg --smd-heading --smd-muted --smd-border --smd-link --smd-accent --smd-inline-code-bg --smd-inline-code-fg --smd-cb-bg --smd-cb-header-bg --smd-table-stripe --smd-error --smd-fade-duration`
+`<MarkdownSource text={question} />` shows Markdown the way it was typed, with every character still there, and styles it by what it means: headings and bold words are bold, code has its colours. It is meant for the reader's own messages in a chat. It takes `highlight`, too, and `math` as a yes or no.
 
-`MarkdownSource` is scoped under `.smd-source` and keeps the colour it is given; its headings and code take `--smd-source-heading` and `--smd-source-code`.
+### The look
 
-The defaults are dark-theme values written as `var()` fallbacks, so your values always win, whatever the cascade-layer order. The stylesheet sets every style the output relies on (list markers, image flow, code colours), so a CSS reset such as Tailwind's preflight doesn't change it, and nothing it ships styles elements outside the renderer. It is not in a cascade layer, so in a layered setup (Tailwind v4) its own declarations beat your utility classes: restyle through the custom properties, or plain CSS on `.smd-root` selectors.
+One stylesheet, without Tailwind or anything else that has to be set up. Text size and font are those of the surroundings. The colours follow the [`color-scheme`](https://developer.mozilla.org/en-US/docs/Web/CSS/color-scheme) of the page, so `:root { color-scheme: light dark }` follows the reader's system, and `color-scheme: dark` on an element makes everything in it dark.
 
-### Lower-level helpers
+To change something, set a custom property on any element around the text:
+
+```css
+.my-chat {
+  --smd-link: tomato;
+  --smd-cb-bg: #101418;
+  --smd-fade-duration: 0.2s;
+}
+```
+
+They are all listed at the top of [`styles.css`](src/styles.css). It needs browsers from May 2024 or later (`light-dark()`).
+
+## Without React
 
 ```ts
-import { splitBlocks, repairTail, normalizeMarkdown, isOpenFence, segmentText, highlight } from 'streaming-md-renderer';
+import { prepare } from 'streaming-md-renderer';
+
+const blocks = prepare('Some **bol', { streaming: true });
+// [{ source: 'Some **bol',
+//    markdown: 'Some **bol**',
+//    changes: [{ rule: 'open-emphasis', at: 10, cut: '', put: '**' }],
+//    isOpenCode: false }]
 ```
 
-- `normalizeMarkdown(md)` — `\(…\)`/`\[…\]` → remark-math syntax and currency escaping (`$5` stays text), outside code only; `currencySigns(text)` says where those `$` are.
-- `splitBlocks(md)` — lossless split into top-level blocks (marked's lexer).
-- `repairTail(block)` — make a half-received block render cleanly.
-- `highlight(code, lang)` / `resolveLanguage(info)` — Prism with common aliases (`ts`, `py`, `sh`, `c++`, …). Put the HTML inside an element with class `smd-tokens` to get the code-block colours.
+Give the `markdown` of each block to whatever parser you use, in a browser, in a terminal, or in a test. With [markdown-it](https://github.com/markdown-it/markdown-it), for example:
 
-## Why 0.3 changed the pipeline
+```ts
+const md = markdownit();
+element.innerHTML = prepare(text, { streaming: true })
+  .map(({ markdown }) => md.render(markdown))
+  .join('');
+```
 
-0.2 tokenised each *chunk* as it arrived. Its decisions depended on chunk boundaries, for example "a chunk containing `` ``` `` starts a fence", or "a chunk containing `-` at line start is a list marker". Feeding the same Markdown in different chunkings gave different output:
+- **`streaming`**: more is to come, so the end of the text is made fit to be shown.
+- **`math`**: formulas are written the way parsers expect them, `$x$` and `$$x$$`, and a dollar that is money gets a backslash.
+- The `source` of all blocks put together is the text. A block that is not the last one no longer changes, so you can keep what you have made of it. (There is one exception: when the first footnote comes, the whole text becomes one block, since footnotes are numbered through it.)
+- `changes` says what was done to the source, and `applyChanges(source, changes)` does it again.
 
-| chunking | what happened (0.2) |
-|---|---|
-| per line (many local servers) | headings and whole paragraphs vanished |
-| per character | `##` rendered as h1, `**bold**` stayed literal, fences never detected |
-| per word / 4 characters (OpenAI-like) | code language became `print("hi")` / `ytho`; inline-code styling leaked into the rest of the answer |
+Also there: `cutBlocks(text)` does only the cutting, and `wordsIn(text)` splits a text into what should appear as one: words, or single characters in Chinese, Japanese and Korean.
 
-0.3 renders `f(accumulated text)`, so every chunking produces the same result. The test suite renders **every prefix** of a mixed document (Chinese text, nested emphasis, links, tables, math, code) and asserts that no raw syntax is ever visible.
+## What a model may write
 
-## Compatibility
+What a model writes can be the work of somebody else: a page that it has read, for instance.
 
-- `useStreamingMarkdown()` and `useStaticMarkdown()` keep their 0.2 signatures (`rendered`, `appendChunk`, `reset`, `getRawContent`, `isEmpty`), now backed by the new renderer.
-- The 0.2 tokenizer and token renderers are still shipped, unchanged:
-  - `streaming-md-renderer/parser` → `ContentProcessor`
-  - `streaming-md-renderer/legacy` → everything 0.2 exported (`renderSimpleToken`, `useUnifiedCodeBlockManager`, …)
-- `streaming-md-renderer/react` is an alias of the main entry.
+- **HTML** is shown as text and never becomes part of the page.
+- **Links** with `javascript:` and other unsafe addresses lose their address. All others open a new tab, which cannot reach your page.
+- **Pictures are loaded from wherever the text says, as soon as they are drawn.** An address can carry data out of a chat (`![](https://example.org/?q=…)`). If your model reads things that you do not trust, do not load them by themselves: `components={{ img: ({ alt }) => <em>{alt}</em> }}`.
 
-## Development
+## For screen readers
 
-```bash
+Headings, lists, tables and code are the elements that they should be, and formulas come with MathML. While a text is being written, the element around it is marked with `aria-busy`, so a live region (`role="log"`) can wait for the end. The caret is hidden from them.
+
+## When to use something else
+
+- **[streamdown](https://github.com/vercel/streamdown)** by Vercel is what most people use for this in React, and it can do more: diagrams with Mermaid, downloads of tables, HTML that is cleaned instead of shown. It expects Tailwind and the design tokens of shadcn/ui. If you have those, take it.
+- **[remend](https://www.npmjs.com/package/remend)** is the part of streamdown that completes the Markdown, as a function from string to string. Compared with it, the core here also cuts the text into blocks, tells formulas from prices, and says what it changed.
+- **[markstream](https://github.com/Simon-He95/markstream-vue)** is made for Vue first, and for very long documents, of which it only draws what is on the screen.
+- **[Comark](https://comark.dev)**, if the model should place your own components in the text.
+- **[react-markdown](https://github.com/remarkjs/react-markdown)**, if your texts are complete when you get them.
+
+Take this one if you want a small core for a parser that you already have, a look that needs one CSS file, or code that you can read in an afternoon.
+
+## What it cannot do
+
+- `[the docs][1]` shows its brackets until the address `[1]: https://…` has come, and that is often the end of the text. Until then nobody can know that it is a link.
+- A selection stays where it is in blocks that are complete. In the paragraph that is being written it can be lost at the moment when that is finished.
+- Every update goes through the whole text to find the blocks. That is quick (below a millisecond for 50 KB on a computer of 2026), but it does grow with the text.
+
+## Working on it
+
+```sh
 npm install
-npm test        # vitest: core helpers + streaming render tests
-npm run build   # tsc → dist/
-npm run demo    # chunking playground: 0.2 vs 0.3 side by side
+npm test             # SEED=1 TEXTS=1000 npm test: more texts by chance
+npm run check        # types, form, tests, build
 ```
 
-Peer dependency: `react >= 18`.
+`src/core` is the core, one idea in each file. Good places to begin are `prepare.ts`, which puts it all together, and `repair/index.ts`, which has the rules for the end of a text. `src/react` has the components, `src/prism` and `src/katex` what can be handed to them.
 
 ## License
 

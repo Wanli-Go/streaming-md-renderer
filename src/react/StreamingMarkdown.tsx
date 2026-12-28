@@ -1,161 +1,126 @@
-import React, { createContext, memo, useContext, useId, useMemo, useRef } from 'react';
-import ReactMarkdown, { type Components, type Options } from 'react-markdown';
-import rehypeKatex from 'rehype-katex';
-import type { Element, ElementContent } from 'hast';
-import 'katex/dist/katex.min.css';
-import { splitBlocks, isOpenFence } from '../core/blocks';
-import { normalizeMarkdown } from '../core/normalize';
-import { repairTail } from '../core/repair';
-import rehypeStreaming from './rehypeStreaming';
-import { REMARK_PLUGINS } from './syntax';
-import CodeBlock from './CodeBlock';
+'use client';
+import { memo, useId, useMemo, useRef, type ComponentType } from 'react';
+import ReactMarkdown, { type Components, type UrlTransform } from 'react-markdown';
+import type { PluggableList } from 'unified';
+import { prepare } from '../core/index.ts';
+import { CodeBlock, type CodeBlockProps } from './CodeBlock.tsx';
+import { ConfigContext, ENGLISH, TailContext, useSame, type Highlight, type Labels, type MathProps } from './config.ts';
+import { PARTS } from './parts.tsx';
+import { SYNTAX, SYNTAX_WITH_MATH } from './syntax.ts';
+import rehypeTail, { type TailOptions } from './tail.ts';
 
-export interface StreamingMarkdownProps {
-  /** The full markdown received so far (not a delta). */
+export interface MarkdownProps {
+  /** The Markdown: all of it, and not only what is new. */
   text: string;
-  /** True while more text is still arriving. Enables tail repair, fade-in and caret. */
-  streaming?: boolean;
-  /** Fade in newly arrived words. Set false for reduced motion. Default true. */
-  animate?: boolean;
-  /** Show the streaming caret at the end of the text. Default: same as `streaming`. */
-  caret?: boolean;
-  /** UI language for code block buttons. */
-  locale?: 'en' | 'zh';
-  className?: string;
-  /** Called after a code block's copy button copied its contents. */
-  onCopyCode?: (code: string) => void;
+  /** Added to the element around it. The size of the text is that of its surroundings. */
+  className?: string | undefined;
+  /** Colours code. There is one in `streaming-md-renderer/prism`. */
+  highlight?: Highlight | undefined;
+  /** Draws formulas. There is one in `streaming-md-renderer/katex`. Unset: a `$` is a dollar. */
+  math?: ComponentType<MathProps> | undefined;
+  /** What the button of a code block says. */
+  labels?: Labels | undefined;
+  /** Code was copied by that button. */
+  onCopyCode?: ((code: string) => void) | undefined;
+  /** Takes the place of the code block. */
+  codeBlock?: ComponentType<CodeBlockProps> | undefined;
+  /** Components for other elements, by their names, as react-markdown has them: `{ a: MyLink, img: MyPicture }`. */
+  components?: Components | undefined;
+  /** What becomes of an address before it is used, as react-markdown has it. By default, unsafe ones are removed. */
+  urlTransform?: UrlTransform | undefined;
+  /** More that is done to the Markdown, and to the HTML that is made of it. */
+  remarkPlugins?: PluggableList | undefined;
+  rehypePlugins?: PluggableList | undefined;
 }
 
-interface RenderConfig {
-  locale: 'en' | 'zh';
-  onCopyCode: React.RefObject<((code: string) => void) | undefined>;
+export interface StreamingMarkdownProps extends MarkdownProps {
+  /** More is still to come. */
+  streaming?: boolean | undefined;
+  /** New words fade in. (Never for somebody whose system asks for less motion.) */
+  animate?: boolean | undefined;
+  /** A caret stands at the end while more is to come. */
+  caret?: boolean | undefined;
 }
 
-const ConfigContext = createContext<RenderConfig>({ locale: 'en', onCopyCode: { current: undefined } });
-const BlockContext = createContext<{ openFence: boolean; animate: boolean; caret: boolean }>({ openFence: false, animate: false, caret: false });
+const NOTHING: PluggableList = [];
+const NO_COMPONENTS: Components = {};
 
-const textOf = (node: ElementContent): string =>
-  node.type === 'text' ? node.value : node.type === 'element' ? node.children.map(textOf).join('') : '';
-
-const Pre: Components['pre'] = ({ node }) => {
-  const { locale, onCopyCode } = useContext(ConfigContext);
-  const { openFence, animate, caret } = useContext(BlockContext);
-  const codeEl = node?.children.find((c): c is Element => c.type === 'element' && c.tagName === 'code');
-  const classes = (codeEl?.properties?.className as string[] | undefined) ?? [];
-  const language = classes.find((c) => String(c).startsWith('language-'))?.slice('language-'.length);
-  const code = codeEl ? textOf(codeEl).replace(/\n$/, '') : '';
-  return (
-    <CodeBlock
-      code={code}
-      language={language}
-      streaming={openFence}
-      animate={animate}
-      caret={caret}
-      locale={locale}
-      onCopy={(c) => onCopyCode.current?.(c)}
-    />
-  );
-};
-
-const COMPONENTS: Components = {
-  pre: Pre,
-  // In-page anchors (footnotes) stay in the page; other links open a new tab.
-  a: ({ node: _node, ...props }) =>
-    props.href?.startsWith('#') ? <a {...props} /> : <a {...props} target="_blank" rel="noopener noreferrer" />,
-  table: ({ node: _node, ...props }) => (
-    <div className="smd-table-wrap">
-      <table {...props} />
-    </div>
-  ),
-};
-
-const KATEX: NonNullable<Options['rehypePlugins']>[number] = [
-  rehypeKatex,
-  { throwOnError: false, strict: 'ignore', errorColor: 'var(--smd-error, #f87171)' },
-];
-const STATIC_REHYPE: Options['rehypePlugins'] = [KATEX];
-
-interface BlockProps {
-  markdown: string;
-  tail: boolean;
-  openFence: boolean;
-  animate: boolean;
-  caret: boolean;
-  idPrefix: string;
-}
-
-const MarkdownBlock = memo(function MarkdownBlock({ markdown, tail, openFence, animate, caret, idPrefix }: BlockProps) {
-  const rehypePlugins = useMemo<Options['rehypePlugins']>(
-    () => (tail ? [KATEX, [rehypeStreaming, { fade: animate, caret: caret && !openFence }]] : STATIC_REHYPE),
-    [tail, animate, caret, openFence],
-  );
-  const ctx = useMemo(() => ({ openFence, animate, caret }), [openFence, animate, caret]);
-  if (!markdown.trim()) return null;
-  return (
-    <BlockContext.Provider value={ctx}>
-      <ReactMarkdown
-        remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={rehypePlugins}
-        remarkRehypeOptions={{ clobberPrefix: idPrefix }}
-        components={COMPONENTS}
-      >
-        {markdown}
-      </ReactMarkdown>
-    </BlockContext.Provider>
-  );
-});
-
-/**
- * Render (streaming) markdown.
- *
- * Pass the *accumulated* text on every update. Parsing is done on the whole
- * text with a CommonMark/GFM parser, so the result never depends on how the
- * provider happened to chunk its stream; completed blocks are memoised and
- * only the trailing block re-renders.
- */
-export const StreamingMarkdown: React.FC<StreamingMarkdownProps> = ({
+/** Markdown that is still being written. Give it the whole text so far, every time. */
+export function StreamingMarkdown({
   text,
   streaming = false,
   animate = true,
-  caret,
-  locale = 'en',
-  className,
-  onCopyCode,
-}) => {
-  const onCopyRef = useRef(onCopyCode);
-  onCopyRef.current = onCopyCode;
-  const config = useMemo(() => ({ locale, onCopyCode: onCopyRef }), [locale]);
-  const blocks = useMemo(() => splitBlocks(normalizeMarkdown(text)), [text]);
-  const showCaret = caret ?? streaming;
-  // Footnote ids must stay unique when several documents share a page.
+  caret = true,
+  ...props
+}: StreamingMarkdownProps) {
+  const { className, highlight, math, labels: own = ENGLISH, codeBlock = CodeBlock } = props;
+  const onCopy = useRef(props.onCopyCode);
+  onCopy.current = props.onCopyCode;
+  const labels = useSame(own);
+  const components = useSame(props.components ?? NO_COMPONENTS);
+  const remarkPlugins = useSame(props.remarkPlugins ?? NOTHING);
+  const rehypePlugins = useSame(props.rehypePlugins ?? NOTHING);
+  const config = useMemo(
+    () => ({ highlight, math, labels, CodeBlock: codeBlock, onCopyCode: (code: string) => onCopy.current?.(code) }),
+    [highlight, math, labels, codeBlock],
+  );
+  const hasMath = !!math;
+  const blocks = useMemo(() => prepare(text, { streaming, math: hasMath }), [text, streaming, hasMath]);
+  const isOpenCode = !!blocks[blocks.length - 1]?.isOpenCode;
+  const tail = useMemo(() => ({ animate, caret, isOpenCode }), [animate, caret, isOpenCode]);
+  // (Footnotes have ids. Those of two texts in one page must not be the same.)
   const idPrefix = `smd${useId().replace(/\W/g, '')}-`;
-
+  const shared = { hasMath, components, urlTransform: props.urlTransform, remarkPlugins, rehypePlugins, idPrefix };
   return (
     <ConfigContext.Provider value={config}>
-      <div className={className ? `smd-root ${className}` : 'smd-root'} data-streaming={streaming || undefined}>
-        {blocks.map((block, i) => {
-          const isTail = streaming && i === blocks.length - 1;
-          return (
-            <MarkdownBlock
-              key={i}
-              markdown={isTail ? repairTail(block) : block}
-              tail={isTail}
-              openFence={isTail && isOpenFence(block)}
-              animate={isTail && animate}
-              caret={isTail && showCaret}
-              idPrefix={idPrefix}
-            />
-          );
-        })}
-        {streaming && showCaret && blocks.length === 0 && <i className="smd-caret" aria-hidden="true" />}
+      <div
+        className={className ? `smd-root ${className}` : 'smd-root'}
+        data-streaming={streaming || undefined}
+        aria-busy={streaming || undefined}
+      >
+        {blocks.map(({ markdown }, i) => (
+          <Block
+            key={i}
+            markdown={markdown}
+            tail={streaming && i === blocks.length - 1 ? tail : undefined}
+            {...shared}
+          />
+        ))}
+        {streaming && caret && !blocks.length && <i className="smd-caret" aria-hidden="true" />}
       </div>
     </ConfigContext.Provider>
   );
-};
+}
 
-/** Static markdown (chat history, notes). Same renderer, no streaming behaviour. */
-export const Markdown: React.FC<Omit<StreamingMarkdownProps, 'streaming' | 'caret' | 'animate'>> = (props) => (
-  <StreamingMarkdown {...props} streaming={false} animate={false} />
-);
+/** Markdown that is complete. */
+export const Markdown = (props: MarkdownProps) => <StreamingMarkdown {...props} />;
 
-export default StreamingMarkdown;
+interface BlockProps extends Pick<MarkdownProps, 'components' | 'urlTransform'> {
+  markdown: string;
+  hasMath: boolean;
+  remarkPlugins: PluggableList;
+  rehypePlugins: PluggableList;
+  idPrefix: string;
+  /** How the last block is being written. Those before it are complete. */
+  tail?: TailOptions | undefined;
+}
+
+/** One block. It is drawn again when its own Markdown has changed, and that of all but the last one never does. */
+const Block = memo(function Block({ markdown, hasMath, idPrefix, tail, components, urlTransform, ...own }: BlockProps) {
+  const remarkPlugins = [...(hasMath ? SYNTAX_WITH_MATH : SYNTAX), ...own.remarkPlugins];
+  const rehypePlugins: PluggableList = tail ? [...own.rehypePlugins, [rehypeTail, tail]] : own.rehypePlugins;
+  if (!markdown.trim()) return null;
+  return (
+    <TailContext.Provider value={tail}>
+      <ReactMarkdown
+        remarkPlugins={remarkPlugins}
+        remarkRehypeOptions={{ clobberPrefix: idPrefix }}
+        rehypePlugins={rehypePlugins}
+        components={{ ...PARTS, ...components }}
+        {...(urlTransform && { urlTransform })}
+      >
+        {markdown}
+      </ReactMarkdown>
+    </TailContext.Provider>
+  );
+});
